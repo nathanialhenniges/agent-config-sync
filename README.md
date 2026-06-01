@@ -13,6 +13,18 @@
 
 [简体中文](./README_cn.md) | English
 
+</div>
+
+> **agent-config-sync** is a fork of [nicepkg/vsync](https://github.com/nicepkg/vsync) (MIT).
+> It adds two surfaces vsync doesn't cover:
+> - **Instructions** — bridges `CLAUDE.md` ↔ `AGENTS.md` (AGENTS.md canonical, `CLAUDE.md` becomes `@AGENTS.md`).
+> - **Settings / permissions** — maps Claude `permissions` ↔ Codex `approval_policy` / `sandbox_mode` / `web_search` / per-MCP-tool `approval_mode`, with an explicit report of lossy conversions.
+>
+> Plus a fix so Claude's local-scope MCP servers (in `~/.claude.json`) are picked up. All credit for the underlying engine goes to the original vsync authors.
+
+<div align="center">
+
+
 <img src="https://img.shields.io/badge/Claude_Code-Fully_Supported-blueviolet?style=for-the-badge&logo=anthropic" />
 <img src="https://img.shields.io/badge/Cursor-Fully_Supported-blue?style=for-the-badge" />
 <img src="https://img.shields.io/badge/OpenCode-Fully_Supported-green?style=for-the-badge" />

@@ -4,8 +4,18 @@
  * This adapter supports both read and write operations
  */
 
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { BridgeResult } from "@src/core/instruction-bridge.js";
+import {
+  codexToNormalized,
+  normalizedToCodex,
+  type CodexSettings,
+  type MappingReport,
+  type NormalizedSettings,
+} from "@src/core/settings-mapper.js";
 import type { MCPServer, Agent, Command } from "@src/types/models.js";
+import { atomicWrite } from "@src/utils/atomic-write.js";
 import { NotSupportError } from "@src/utils/errors.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
@@ -31,11 +41,135 @@ export class CodexAdapter extends BaseAdapter {
       mcp: true,
       agents: false, // Codex doesn't support agents
       commands: false, // Codex doesn't support commands
+      instructions: true,
+      settings: true,
     };
   }
 
   override getConfigDir(): string {
     return ".codex";
+  }
+
+  /**
+   * Codex reads AGENTS.md (project root) or ~/.codex/AGENTS.md (user) natively.
+   * AGENTS.md is the canonical single source of truth in the bridge.
+   * @since fork
+   */
+  override getInstructionPaths(): string[] {
+    return this.config.level === "user"
+      ? [join(this.getConfigDir(), "AGENTS.md")]
+      : ["AGENTS.md"];
+  }
+
+  private instructionPath(): string {
+    return this.resolvePath(this.getInstructionPaths()[0]!);
+  }
+
+  /** Read AGENTS.md content (Codex's native instruction file). @since fork */
+  async readInstructions(): Promise<string | null> {
+    try {
+      return await readFile(this.instructionPath(), "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Write AGENTS.md. Codex reads AGENTS.md natively and ignores CLAUDE.md, so
+   * (unlike Claude) no `@import` bridge file is created. @since fork
+   */
+  async writeInstructions(content: string): Promise<BridgeResult> {
+    const canonicalPath = this.instructionPath();
+    const desired = `${content.replace(/\s+$/, "")}\n`;
+
+    let existing: string | null = null;
+    try {
+      existing = await readFile(canonicalPath, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+
+    if (existing === desired) {
+      return {
+        canonicalPath,
+        written: [],
+        unchanged: [canonicalPath],
+        warnings: [],
+        strategy: "import",
+      };
+    }
+    await fileOps.ensureDir(this.pathResolver.configDirAbsolute());
+    await atomicWrite(canonicalPath, desired);
+    return {
+      canonicalPath,
+      written: [canonicalPath],
+      unchanged: [],
+      warnings: [],
+      strategy: "import",
+    };
+  }
+
+  /** Read config.toml settings as the tool-neutral normalized form. @since fork */
+  async readNormalizedSettings(): Promise<{
+    settings: NormalizedSettings;
+    report: MappingReport;
+  }> {
+    const configPath = await this.getMcpConfigPath();
+    const config =
+      (await fileOps.readTOML<CodexSettings>(configPath)) ??
+      ({} as CodexSettings);
+    return codexToNormalized(config);
+  }
+
+  /**
+   * Write normalized settings into config.toml, MERGING the managed keys
+   * (approval_policy, sandbox_mode, [tools].web_search, per-MCP-tool
+   * approval_mode) while preserving everything else (model, personality,
+   * [projects.*], existing [mcp_servers.*] connection config). @since fork
+   */
+  async writeNormalizedSettings(ns: NormalizedSettings): Promise<{
+    written: string[];
+    report: MappingReport;
+  }> {
+    const { config: managed, report } = normalizedToCodex(ns);
+    const configPath = await this.getMcpConfigPath();
+
+    const existing =
+      (await fileOps.readTOML<Record<string, unknown>>(configPath)) ?? {};
+
+    if (managed.approval_policy !== undefined)
+      existing.approval_policy = managed.approval_policy;
+    if (managed.sandbox_mode !== undefined)
+      existing.sandbox_mode = managed.sandbox_mode;
+    if (managed.tools?.web_search !== undefined) {
+      const tools = (existing.tools as Record<string, unknown>) ?? {};
+      tools.web_search = managed.tools.web_search;
+      existing.tools = tools;
+    }
+
+    // Merge per-MCP-tool approval_mode without dropping connection config.
+    if (managed.mcp_servers) {
+      const servers =
+        (existing.mcp_servers as Record<
+          string,
+          { tools?: Record<string, unknown> }
+        >) ?? {};
+      for (const [srv, srvCfg] of Object.entries(managed.mcp_servers)) {
+        const target = servers[srv] ?? {};
+        const tools = (target.tools as Record<string, unknown>) ?? {};
+        for (const [tool, toolCfg] of Object.entries(srvCfg.tools ?? {})) {
+          tools[tool] = { ...(tools[tool] as object), ...toolCfg };
+        }
+        target.tools = tools;
+        servers[srv] = target;
+      }
+      existing.mcp_servers = servers;
+    }
+
+    await fileOps.ensureDir(this.pathResolver.configDirAbsolute());
+    await fileOps.writeTOML(configPath, existing);
+    return { written: [configPath], report };
   }
 
   override getConfigPaths(): string[] {

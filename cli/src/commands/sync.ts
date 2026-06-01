@@ -9,6 +9,10 @@ import chalk from "chalk";
 import { Command } from "commander";
 import { getAdapter, getToolConfigFiles } from "@src/adapters/registry.js";
 import {
+  syncExtraSurfaces,
+  type SurfaceOutcome,
+} from "@src/core/extra-surfaces.js";
+import {
   loadManifest,
   saveManifest,
   updateAfterCreate,
@@ -60,6 +64,35 @@ import {
   debugTiming,
 } from "@src/utils/logger.js";
 import { SyncUI } from "@src/utils/sync-ui.js";
+
+/**
+ * Print the result of the instructions/settings (extra-surface) sync.
+ * @since fork
+ */
+function printExtraSurfaceOutcomes(
+  outcomes: SurfaceOutcome[],
+  dryRun: boolean,
+): void {
+  if (outcomes.length === 0) return;
+  console.log("");
+  console.log(
+    chalk.bold(dryRun ? "🔎 Extra surfaces (preview):" : "🧩 Extra surfaces:"),
+  );
+  for (const o of outcomes) {
+    const label = `${o.surface} → ${o.tool}`;
+    if (o.skipped) {
+      console.log(chalk.gray(`   - ${label}: skipped (${o.skipped})`));
+      continue;
+    }
+    const wrote = o.written.length
+      ? `${dryRun ? "would write" : "wrote"} ${o.written.join(", ")}`
+      : "no changes";
+    console.log(chalk.green(`   ✓ ${label}: ${wrote}`));
+    for (const w of o.warnings) {
+      console.log(chalk.yellow(`     ⚠ ${w}`));
+    }
+  }
+}
 
 /**
  * Source configuration data
@@ -917,20 +950,43 @@ export async function syncCommand(options: {
       options,
     );
 
-    if (!shouldExecute) {
-      endTiming();
-      return;
+    const extrasEnabled = Boolean(
+      context.config.sync_config?.instructions ||
+      context.config.sync_config?.settings,
+    );
+    // confirmExecution returns false for three reasons; only treat it as a
+    // user cancellation when there WERE operations and this isn't a dry run.
+    const userCancelled =
+      validatedPlan.hasOperations && !shouldExecute && !options.dryRun;
+
+    let allSuccess = true;
+
+    // Phase 4 + 5: Execute the collection sync (skills/mcp/agents/commands).
+    if (shouldExecute) {
+      const results = await executeSyncWithSymlinks(
+        validatedPlan.plan,
+        context,
+      );
+      allSuccess = await finalizeSyncResults(
+        results,
+        validatedPlan.plan,
+        context,
+      );
     }
 
-    // Phase 4: Execute sync with symlinks
-    const results = await executeSyncWithSymlinks(validatedPlan.plan, context);
-
-    // Phase 5: Finalize results (manifest update, summary)
-    const allSuccess = await finalizeSyncResults(
-      results,
-      validatedPlan.plan,
-      context,
-    );
+    // Phase 6: Extra surfaces (instructions + settings). These run even when
+    // there were no collection operations, but never when the user cancelled.
+    if (extrasEnabled && !userCancelled) {
+      const outcomes = await syncExtraSurfaces({
+        sourceTool: context.config.source_tool!,
+        targetTools: context.config.target_tools!,
+        projectDir: context.projectDir,
+        level: context.config.level,
+        syncConfig: context.config.sync_config!,
+        dryRun: options.dryRun ?? false,
+      });
+      printExtraSurfaceOutcomes(outcomes, options.dryRun ?? false);
+    }
 
     endTiming();
 

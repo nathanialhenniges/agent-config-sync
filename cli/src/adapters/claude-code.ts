@@ -4,13 +4,31 @@
  * This adapter is read-only (source tool)
  */
 
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  bridgeInstructions,
+  readInstructionContent,
+  type BridgeResult,
+  type InstructionStrategy,
+} from "@src/core/instruction-bridge.js";
+import {
+  claudeToNormalized,
+  normalizedToClaude,
+  type ClaudePermissions,
+  type MappingReport,
+  type NormalizedSettings,
+} from "@src/core/settings-mapper.js";
 import type { MCPServer } from "@src/types/models.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
 import { inferMCPType, populateCommonMCPFields } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
+
+function dedupe(items: string[]): string[] {
+  return Array.from(new Set(items));
+}
 
 /**
  * Claude Code adapter
@@ -24,11 +42,117 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   override readonly toolName = ClaudeCodeAdapter.TOOL_NAME;
   override readonly displayName = ClaudeCodeAdapter.DISPLAY_NAME;
 
+  override getCapabilities() {
+    return {
+      skills: true,
+      mcp: true,
+      agents: true,
+      commands: true,
+      instructions: true,
+      settings: true,
+    };
+  }
+
   /**
    * Get configuration directory name
    */
   override getConfigDir(): string {
     return ".claude";
+  }
+
+  /**
+   * Claude Code reads CLAUDE.md (project root) or ~/.claude/CLAUDE.md (user).
+   * It does NOT read AGENTS.md natively (anthropics/claude-code#34235), which
+   * is why the bridge writes a `@AGENTS.md` import here.
+   * @since fork
+   */
+  override getInstructionPaths(): string[] {
+    return this.config.level === "user"
+      ? [join(this.getConfigDir(), "CLAUDE.md")]
+      : ["CLAUDE.md"];
+  }
+
+  /** Absolute directory that holds CLAUDE.md / the co-located AGENTS.md. */
+  private instructionDir(): string {
+    return dirname(this.resolvePath(this.getInstructionPaths()[0]!));
+  }
+
+  /**
+   * Read canonical instruction content (resolving a `@AGENTS.md` import or
+   * migrating a legacy CLAUDE.md). @since fork
+   */
+  async readInstructions(): Promise<string | null> {
+    const { content } = await readInstructionContent({
+      dir: this.instructionDir(),
+    });
+    return content;
+  }
+
+  /**
+   * Materialize instructions for Claude: write AGENTS.md (canonical) and make
+   * CLAUDE.md reference it. @since fork
+   */
+  async writeInstructions(
+    content: string,
+    strategy: InstructionStrategy = "import",
+  ): Promise<BridgeResult> {
+    return bridgeInstructions(content, {
+      dir: this.instructionDir(),
+      strategy,
+    });
+  }
+
+  /** Settings files in priority order (shared first, local overrides last). */
+  private settingsFiles(): string[] {
+    return [
+      join(this.getConfigDir(), "settings.json"),
+      join(this.getConfigDir(), "settings.local.json"),
+    ];
+  }
+
+  /** Read + merge permissions from settings.json and settings.local.json. */
+  private async readPermissions(): Promise<ClaudePermissions> {
+    const merged: ClaudePermissions = {};
+    for (const rel of this.settingsFiles()) {
+      const data = await fileOps.readJSON<{ permissions?: ClaudePermissions }>(
+        this.resolvePath(rel),
+      );
+      const perm = data?.permissions;
+      if (!perm) continue;
+      if (perm.allow)
+        merged.allow = dedupe([...(merged.allow ?? []), ...perm.allow]);
+      if (perm.deny)
+        merged.deny = dedupe([...(merged.deny ?? []), ...perm.deny]);
+      if (perm.ask) merged.ask = dedupe([...(merged.ask ?? []), ...perm.ask]);
+    }
+    return merged;
+  }
+
+  /** Read settings as the tool-neutral normalized form. @since fork */
+  async readNormalizedSettings(): Promise<{
+    settings: NormalizedSettings;
+    report: MappingReport;
+  }> {
+    return claudeToNormalized(await this.readPermissions());
+  }
+
+  /**
+   * Write normalized settings into .claude/settings.json, preserving all other
+   * keys (theme, model, etc.) and only replacing `permissions`. @since fork
+   */
+  async writeNormalizedSettings(ns: NormalizedSettings): Promise<{
+    written: string[];
+    report: MappingReport;
+  }> {
+    const { permissions, report } = normalizedToClaude(ns);
+    const settingsPath = this.resolvePath(this.settingsFiles()[0]!);
+
+    const existing =
+      (await fileOps.readJSON<Record<string, unknown>>(settingsPath)) ?? {};
+    existing.permissions = permissions;
+    await fileOps.writeJSON(settingsPath, existing);
+
+    return { written: [settingsPath], report };
   }
 
   override getConfigPaths(): string[] {
@@ -47,68 +171,113 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   }
 
   /**
-   * Read all MCP servers from .mcp.json
-   * Claude Code supports stdio, HTTP, and OAuth MCP servers
+   * Read all MCP servers configured for Claude Code.
+   *
+   * Beyond the primary config (project `.mcp.json`, or user-scope `mcpServers`
+   * in `~/.claude.json`), this also merges *local-scope* servers — the ones
+   * `claude mcp add` writes by default (without `-s project`/`-s user`), which
+   * Claude stores under `projects["<absolute-project-path>"].mcpServers` in
+   * `~/.claude.json`. Vanilla vsync misses these, so a server a user added the
+   * default way would silently never sync to Codex. Primary-scope entries win
+   * on name conflicts.
+   * @since fork
    */
   override async readMCPServers(): Promise<MCPServer[]> {
-    const mcpJsonPath = await this.getMcpConfigPath();
+    const primary = await this.readServersFromPrimary();
+    const local = await this.readLocalScopeServers();
 
+    // Merge with primary winning: local first, primary overwrites by name.
+    const byName = new Map<string, MCPServer>();
+    for (const server of [...local, ...primary]) {
+      byName.set(server.name, server);
+    }
+    return Array.from(byName.values());
+  }
+
+  /** Read servers from the primary config file for this level. */
+  private async readServersFromPrimary(): Promise<MCPServer[]> {
+    const mcpJsonPath = await this.getMcpConfigPath();
     try {
       const config = await fileOps.readJSON<{
         mcpServers?: Record<string, unknown>;
       }>(mcpJsonPath);
-
-      if (!config?.mcpServers || typeof config.mcpServers !== "object") {
-        return [];
-      }
-
-      const servers: MCPServer[] = [];
-
-      for (const [name, serverConfig] of Object.entries(config.mcpServers)) {
-        const rawConfig = serverConfig as Record<string, unknown>;
-
-        // DRY: Use shared type inference
-        const type = inferMCPType(rawConfig);
-
-        // Create MCP server object (omit undefined optional fields)
-        const server: MCPServer = {
-          name,
-          type,
-          hash: "", // Will be computed
-        };
-
-        // DRY: Use shared field population
-        populateCommonMCPFields(server, rawConfig);
-
-        // Handle OAuth-specific auth field
-        if (rawConfig.auth && typeof rawConfig.auth === "object") {
-          const rawAuth = rawConfig.auth as Record<string, unknown>;
-          const auth: MCPServer["auth"] = {
-            client_id: (rawAuth.client_id as string) || "",
-            client_secret: (rawAuth.client_secret as string) || "",
-          };
-          if (Array.isArray(rawAuth.scopes)) {
-            auth.scopes = rawAuth.scopes.filter(
-              (s): s is string => typeof s === "string",
-            );
-          }
-          server.auth = auth;
-        }
-
-        // Compute hash
-        server.hash = hashMCPServer(server);
-
-        servers.push(server);
-      }
-
-      return servers;
+      return this.parseServerRecord(config?.mcpServers);
     } catch (error) {
-      // Invalid JSON
       console.warn(
-        `Failed to read .mcp.json: ${error instanceof Error ? error.message : "Unknown error"}`,
+        `Failed to read ${mcpJsonPath}: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
       return [];
     }
+  }
+
+  /**
+   * Read local-scope servers from `~/.claude.json` under
+   * `projects["<project-path>"].mcpServers`. Only meaningful at project level
+   * (the key is the project's absolute path = this adapter's baseDir).
+   */
+  private async readLocalScopeServers(): Promise<MCPServer[]> {
+    if (this.config.level !== "project") return [];
+
+    const claudeJsonPath = join(homedir(), ".claude.json");
+    try {
+      const config = await fileOps.readJSON<{
+        projects?: Record<string, { mcpServers?: Record<string, unknown> }>;
+      }>(claudeJsonPath);
+
+      const projectEntry = config?.projects?.[this.config.baseDir];
+      return this.parseServerRecord(projectEntry?.mcpServers);
+    } catch (error) {
+      console.warn(
+        `Failed to read local-scope MCP servers from ${claudeJsonPath}: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+      return [];
+    }
+  }
+
+  /** Parse a Claude `mcpServers` record into normalized MCPServer[]. */
+  private parseServerRecord(
+    record: Record<string, unknown> | undefined,
+  ): MCPServer[] {
+    if (!record || typeof record !== "object") return [];
+
+    const servers: MCPServer[] = [];
+    for (const [name, serverConfig] of Object.entries(record)) {
+      const rawConfig = serverConfig as Record<string, unknown>;
+
+      // DRY: Use shared type inference
+      const type = inferMCPType(rawConfig);
+
+      // Create MCP server object (omit undefined optional fields)
+      const server: MCPServer = {
+        name,
+        type,
+        hash: "", // Will be computed
+      };
+
+      // DRY: Use shared field population
+      populateCommonMCPFields(server, rawConfig);
+
+      // Handle OAuth-specific auth field
+      if (rawConfig.auth && typeof rawConfig.auth === "object") {
+        const rawAuth = rawConfig.auth as Record<string, unknown>;
+        const auth: MCPServer["auth"] = {
+          client_id: (rawAuth.client_id as string) || "",
+          client_secret: (rawAuth.client_secret as string) || "",
+        };
+        if (Array.isArray(rawAuth.scopes)) {
+          auth.scopes = rawAuth.scopes.filter(
+            (s): s is string => typeof s === "string",
+          );
+        }
+        server.auth = auth;
+      }
+
+      // Compute hash
+      server.hash = hashMCPServer(server);
+
+      servers.push(server);
+    }
+    return servers;
   }
 
   /**

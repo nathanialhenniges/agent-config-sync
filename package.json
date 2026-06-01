@@ -1,12 +1,12 @@
 {
-  "name": "vsync-repo",
+  "name": "agent-config-sync",
   "version": "1.0.1",
   "private": true,
   "type": "module",
-  "description": "vsync - One config. Many AI tools. Zero pain.",
+  "description": "Sync skills, MCP, instructions & settings across Codex and Claude Code. Fork of nicepkg/vsync.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nicepkg/vsync.git"
+    "url": "https://github.com/B0llerwagen/agent-config-sync.git"
   },
   "license": "MIT",
   "scripts": {

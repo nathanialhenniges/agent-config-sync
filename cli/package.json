@@ -5,11 +5,11 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nicepkg/vsync.git"
+    "url": "git+https://github.com/B0llerwagen/agent-config-sync.git"
   },
-  "homepage": "https://github.com/nicepkg/vsync#readme",
+  "homepage": "https://github.com/B0llerwagen/agent-config-sync#readme",
   "bugs": {
-    "url": "https://github.com/nicepkg/vsync/issues"
+    "url": "https://github.com/B0llerwagen/agent-config-sync/issues"
   },
   "license": "MIT",
   "keywords": [

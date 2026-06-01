@@ -101,6 +101,17 @@ export interface ToolAdapter {
   getCommandsDir(): string;
 
   /**
+   * Get the instruction/memory file path(s) this tool reads natively,
+   * relative to baseDir, in priority order (e.g. ["CLAUDE.md"], ["AGENTS.md"]).
+   * Returns [] when the tool has no instruction-file concept.
+   *
+   * Optional on the interface so pre-fork mocks/implementers stay valid;
+   * BaseAdapter provides a concrete default, so every real adapter has it.
+   * @since fork
+   */
+  getInstructionPaths?(): string[];
+
+  /**
    * Get adapter capabilities
    * Returns which features are supported by this adapter
    */
@@ -188,12 +199,20 @@ export interface ToolAdapter {
 
 /**
  * Adapter capabilities
+ *
+ * `instructions` and `settings` are optional (added by the fork) so existing
+ * capability literals and adapters that predate them remain valid; an absent
+ * flag means "not supported" (falsy).
  */
 export interface AdapterCapabilities {
   skills: boolean;
   mcp: boolean;
   agents: boolean;
   commands: boolean;
+  /** Sync the instruction/memory file (CLAUDE.md <-> AGENTS.md). @since fork */
+  instructions?: boolean;
+  /** Sync settings/permissions (Claude permissions <-> Codex policy). @since fork */
+  settings?: boolean;
 }
 
 export abstract class BaseAdapter implements ToolAdapter {
@@ -255,6 +274,15 @@ export abstract class BaseAdapter implements ToolAdapter {
 
   getCommandsDir(): string {
     return this.pathResolver.commandsDir();
+  }
+
+  /**
+   * Default: no instruction file. Adapters that read CLAUDE.md / AGENTS.md
+   * override this.
+   * @since fork
+   */
+  getInstructionPaths(): string[] {
+    return [];
   }
 
   /**

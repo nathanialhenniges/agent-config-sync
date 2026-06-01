@@ -44,6 +44,18 @@ export type Agent = BaseItem;
 export type Command = BaseItem;
 
 /**
+ * Instruction / memory file (CLAUDE.md, AGENTS.md, etc.)
+ * A single per-scope markdown file rather than a named collection.
+ * @since fork
+ */
+export interface InstructionFile {
+  /** Markdown body (frontmatter, if any, kept inline in content) */
+  content: string;
+  /** SHA256 hash of content */
+  hash: string;
+}
+
+/**
  * MCP server transport type
  * - stdio: Standard I/O communication
  * - http: HTTP/HTTPS remote server

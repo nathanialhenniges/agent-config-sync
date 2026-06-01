@@ -73,6 +73,14 @@ export const hashAgent = (agent: Agent): string => hashBaseItem(agent);
 export const hashCommand = (command: Command): string => hashBaseItem(command);
 
 /**
+ * Generate hash for an instruction/memory file.
+ * Trims trailing whitespace so cosmetic newline diffs don't churn the hash.
+ * @since fork
+ */
+export const hashInstruction = (content: string): string =>
+  hashContent(content.trim());
+
+/**
  * Generate hash for an MCP server configuration
  * Includes all configuration fields except name
  * Preserves environment variable format

@@ -41,6 +41,10 @@ export interface SyncConfig {
   agents?: boolean;
   /** Synchronize commands (optional, v1.1+) */
   commands?: boolean;
+  /** Synchronize the instruction/memory file (CLAUDE.md <-> AGENTS.md). @since fork */
+  instructions?: boolean;
+  /** Synchronize settings/permissions. @since fork */
+  settings?: boolean;
 }
 
 /**
@@ -92,10 +96,21 @@ const SyncConfigSchema = z
     mcp: z.boolean(),
     agents: z.boolean().optional(),
     commands: z.boolean().optional(),
+    instructions: z.boolean().optional(),
+    settings: z.boolean().optional(),
   })
-  .refine((data) => data.skills || data.mcp, {
-    message: "At least one sync type must be enabled (skills or mcp)",
-  });
+  .refine(
+    (data) =>
+      data.skills ||
+      data.mcp ||
+      data.agents ||
+      data.commands ||
+      data.instructions ||
+      data.settings,
+    {
+      message: "At least one sync type must be enabled",
+    },
+  );
 
 // Base config fields (common to all configs)
 const BaseConfigSchema = z.object({
