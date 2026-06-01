@@ -12,6 +12,7 @@ import { createListCommand } from "./commands/list.js";
 import { createPlanCommand } from "./commands/plan.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
+import { runInteractive } from "./ui/run.js";
 import { ensureLanguageConfig } from "./utils/config-initializer.js";
 import { setDebugMode } from "./utils/logger.js";
 /**
@@ -78,9 +79,16 @@ export async function runCLI(): Promise<void> {
 
     const program = createCLI();
 
-    // Show help if no arguments
-    if (process.argv.length === 2) {
-      program.help();
+    // No subcommand (bare `vsync`, or only the global --user flag) → launch the
+    // interactive UI. Everything else (subcommands, --help, --version) → commander.
+    const rest = process.argv.slice(2);
+    const isUiInvocation =
+      rest.length === 0 || rest.every((a) => a === "--user" || a === "-u");
+    if (isUiInvocation) {
+      await runInteractive({
+        user: rest.includes("--user") || rest.includes("-u"),
+      });
+      return;
     }
 
     await program.parseAsync(process.argv);
