@@ -1,0 +1,373 @@
+---
+title: Quick Reference
+description: Quick reference guide and cheat sheet for vsync commands, options, and common usage patterns. Copy-paste ready examples for daily workflows.
+---
+
+# Quick Reference
+
+Quick reference guide and cheat sheet for vsync commands and common patterns.
+
+## Commands Overview
+
+| Command | Description | Common Options |
+|:--------|:------------|:---------------|
+| `init` | Initialize configuration | `--user` |
+| `sync` | Synchronize configs | `--dry-run`, `--prune`, `--user`, `-y` |
+| `plan` | Preview sync plan | `--user` |
+| `status` | Check sync status | `--user` |
+| `list` | List configurations | `skills`, `mcp`, `--user` |
+| `clean` | Remove from targets | `--from-source`, `--user`, `-y` |
+| `import` | Import from project | `--user` |
+
+## Common Workflows
+
+### First-Time Setup
+
+```bash
+# Project-level setup
+vsync init
+vsync sync
+
+# User-level setup
+vsync init --user
+vsync sync --user
+```
+
+**[Learn more →](/en/docs/getting-started)**
+
+### Daily Sync
+
+```bash
+# 1. Edit configs in source tool
+vim ~/.claude/skills/my-skill/SKILL.md
+
+# 2. Sync to targets
+vsync sync
+```
+
+### Preview Before Sync
+
+```bash
+# Check what will change
+vsync plan
+
+# Or use dry-run
+vsync sync --dry-run
+
+# If satisfied, apply
+vsync sync
+```
+
+### Cleanup Old Configs
+
+```bash
+# Safe: Remove from targets only
+vsync clean skill/old-skill
+
+# Strict mirroring (deletes extras)
+vsync sync --prune
+```
+
+**[Learn more →](/en/docs/cli-commands#clean)**
+
+## Sync Modes
+
+### Safe Mode (Default)
+
+```bash
+vsync sync
+```
+
+- ✅ Creates new items
+- ✅ Updates existing items
+- ❌ Never deletes
+
+**[Learn more →](/en/docs/core-concepts#safe-mode-default)**
+
+### Prune Mode
+
+```bash
+vsync sync --prune
+```
+
+- ✅ Creates new items
+- ✅ Updates existing items
+- ⚠️ Deletes items not in source
+
+**[Learn more →](/en/docs/core-concepts#prune-mode)**
+
+## Configuration Layers
+
+### Project-Level
+
+```bash
+# Default behavior
+vsync init       # Creates .vsync.json
+vsync sync       # Syncs project configs
+```
+
+**Use for**: Team configs, project-specific integrations
+
+### User-Level
+
+```bash
+# Add --user flag
+vsync init --user    # Creates ~/.vsync.json
+vsync sync --user    # Syncs global configs
+```
+
+**Use for**: Personal preferences, global skills
+
+**[Learn more →](/en/docs/core-concepts#configuration-layers)**
+
+## Command Examples
+
+### init
+
+```bash
+# Project config
+vsync init
+
+# User config
+vsync init --user
+```
+
+### sync
+
+```bash
+# Safe sync
+vsync sync
+
+# Prune mode
+vsync sync --prune
+
+# Dry run
+vsync sync --dry-run
+
+# User-level
+vsync sync --user
+
+# Skip confirmation
+vsync sync -y
+```
+
+### plan
+
+```bash
+# Preview changes
+vsync plan
+
+# User-level plan
+vsync plan --user
+```
+
+### status
+
+```bash
+# Check sync status
+vsync status
+
+# User-level status
+vsync status --user
+```
+
+### list
+
+```bash
+# List all
+vsync list
+
+# List skills
+vsync list skills
+
+# List MCP servers
+vsync list mcp
+
+# User-level
+vsync list --user
+```
+
+### clean
+
+```bash
+# Remove single item from targets
+vsync clean skill/old-skill
+
+# Interactive selection
+vsync clean
+
+# Delete from source too (DANGEROUS!)
+vsync clean skill/old-skill --from-source
+
+# User-level
+vsync clean --user
+
+# Skip confirmation
+vsync clean skill/old-skill -y
+```
+
+**[Learn more →](/en/docs/cli-commands#clean)**
+
+### import
+
+```bash
+# Import from another project
+vsync import ../other-project
+
+# Import to user-level
+vsync import ../other-project --user
+```
+
+## Config File Quick Reference
+
+### .vsync.json
+
+```json
+{
+  "version": "1.0.0",
+  "level": "project",
+  "source_tool": "claude-code",
+  "target_tools": ["cursor", "opencode", "codex"],
+  "sync_config": {
+    "skills": true,
+    "mcp": true
+  },
+  "use_symlinks_for_skills": false,
+  "language": "en"
+}
+```
+
+**[Learn more →](/en/docs/configuration)**
+
+### Key Settings
+
+| Setting | Values | Description |
+|:--------|:-------|:------------|
+| `source_tool` | `claude-code`, `cursor`, `opencode`, `codex` | Your source of truth |
+| `target_tools` | Array of tools | Sync destinations |
+| `sync_config.skills` | `true`/`false` | Enable Skills sync |
+| `sync_config.mcp` | `true`/`false` | Enable MCP sync |
+| `use_symlinks_for_skills` | `true`/`false` | Use symlinks (v1.2+) |
+| `language` | `en`/`zh` | CLI language (user-level only) |
+
+## Tool-Specific Formats
+
+### MCP Environment Variables
+
+| Tool | Syntax | Example |
+|:-----|:-------|:--------|
+| Claude Code | `${VAR}` | `${API_KEY}` |
+| Cursor | `${env:VAR}` | `${env:API_KEY}` |
+| OpenCode | `{env:VAR}` | `{env:API_KEY}` |
+| Codex | No interpolation | Direct value |
+
+**[Learn more →](/en/docs/configuration#mcp-configuration-differences)**
+
+### Config File Locations
+
+| Tool | Project | User |
+|:-----|:--------|:-----|
+| Claude Code | `.mcp.json` | `~/.claude.json` |
+| Cursor | `mcp.json` | `~/.cursor/mcp.json` |
+| OpenCode | `opencode.json(c)` | `~/.opencode/opencode.json` |
+| Codex | `config.toml` | `~/.codex/config.toml` |
+
+**[Learn more →](/en/docs/configuration#supported-tools)**
+
+## Common Patterns
+
+### Team Collaboration
+
+```bash
+# 1. Commit config to git
+git add .vsync.json
+git commit -m "feat: add vsync config"
+
+# 2. Team members clone and sync
+git clone <repo>
+cd <repo>
+vsync sync
+```
+
+### CI/CD Integration
+
+```bash
+# GitHub Actions
+- name: Sync configs
+  run: npx @nicepkg/vsync sync --yes
+```
+
+**[Learn more →](/en/docs/advanced-features#cicd-integration)**
+
+### Migration Workflow
+
+```bash
+# 1. Import from old project
+vsync import ../old-project
+
+# 2. Review plan
+vsync plan
+
+# 3. Sync to targets
+vsync sync
+```
+
+**[Learn more →](/en/docs/faq#migration-questions)**
+
+## Exit Codes
+
+| Code | Meaning |
+|:-----|:--------|
+| `0` | Success |
+| `1` | Error occurred |
+
+## Getting Help
+
+```bash
+# General help
+vsync --help
+
+# Command help
+vsync sync --help
+
+# Version
+vsync --version
+```
+
+## Common Issues
+
+### Permission Denied
+
+```bash
+# Check directory permissions
+ls -la ~/.cursor/
+
+# On Windows: Run as Administrator for symlinks
+```
+
+### Config Not Found
+
+```bash
+# Solution: Initialize first
+vsync init
+```
+
+### Tool Not Detected
+
+```bash
+# Solution: Create tool directory
+mkdir -p ~/.cursor
+vsync init
+```
+
+**[More troubleshooting →](/en/docs/faq#troubleshooting)**
+
+## Related Resources
+
+- **[Getting Started](/en/docs/getting-started)** - Detailed installation guide
+- **[Core Concepts](/en/docs/core-concepts)** - Understanding vsync
+- **[CLI Commands](/en/docs/cli-commands)** - Full command reference
+- **[Configuration](/en/docs/configuration)** - Config file details
+- **[Advanced Features](/en/docs/advanced-features)** - Symlinks, performance
+- **[FAQ](/en/docs/faq)** - Common questions
+- **[Contributing](/en/contributing)** - Development guide

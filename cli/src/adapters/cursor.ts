@@ -1,0 +1,239 @@
+/**
+ * Cursor adapter (target tool)
+ * Writes skills and MCP servers to Cursor configuration
+ * This adapter is write-only (target tool)
+ */
+
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { MCPServer, MCPOAuth } from "@src/types/models.js";
+import { EnvVarTransformer } from "@src/utils/env-var-transformer.js";
+import * as fileOps from "@src/utils/file-ops.js";
+import { hashMCPServer } from "@src/utils/hash.js";
+import { inferMCPType, populateCommonMCPFields } from "@src/utils/mcp-utils.js";
+import type { WriteResult } from "./base.js";
+import { BaseAdapter } from "./base.js";
+
+/**
+ * Cursor adapter
+ * Writes to .cursor/skills/ and .cursor/mcp.json
+ */
+export class CursorAdapter extends BaseAdapter {
+  // Static metadata (for registry without instantiation)
+  static readonly TOOL_NAME = "cursor";
+  static readonly DISPLAY_NAME = "Cursor";
+
+  override readonly toolName = CursorAdapter.TOOL_NAME;
+  override readonly displayName = CursorAdapter.DISPLAY_NAME;
+
+  override getConfigDir(): string {
+    return ".cursor";
+  }
+
+  override getConfigPaths(): string[] {
+    return [];
+  }
+
+  override getMCPConfigPaths(): string[] {
+    return [join(this.getConfigDir(), "mcp.json")];
+  }
+
+  /**
+   * Read MCP servers from .cursor/mcp.json
+   */
+  override async readMCPServers(): Promise<MCPServer[]> {
+    const mcpJsonPath = await this.getMcpConfigPath();
+
+    try {
+      const content = await readFile(mcpJsonPath, "utf-8");
+      const config = JSON.parse(content);
+
+      if (!config.mcpServers || typeof config.mcpServers !== "object") {
+        return [];
+      }
+
+      const servers: MCPServer[] = [];
+
+      for (const [name, serverConfig] of Object.entries(config.mcpServers)) {
+        const rawConfig = serverConfig as Record<string, unknown>;
+
+        // DRY: Use shared type inference
+        const type = inferMCPType(rawConfig);
+
+        const server: MCPServer = {
+          name,
+          type,
+          hash: "",
+        };
+
+        // DRY: Use shared field population
+        populateCommonMCPFields(server, rawConfig);
+
+        // Handle Cursor-specific auth format
+        if (rawConfig.auth && typeof rawConfig.auth === "object") {
+          const normalized = this.fromCursorAuth(
+            rawConfig.auth as Record<string, unknown>,
+          );
+          if (normalized) {
+            server.auth = normalized;
+          }
+        }
+
+        server.hash = hashMCPServer(server);
+        servers.push(server);
+      }
+
+      return servers;
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return [];
+      }
+      console.warn(
+        `Failed to read mcp.json: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * Write MCP servers to .cursor/mcp.json
+   * Cursor uses mcpServers field and supports stdio, HTTP, OAuth
+   */
+  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+    const mcpJsonPath = await this.getMcpConfigPath();
+
+    try {
+      // Ensure .cursor directory exists
+      await fileOps.ensureDir(this.pathResolver.configDirAbsolute());
+
+      // Read existing config or create new one
+      const existingConfig = await fileOps.readJSON<{
+        mcpServers?: Record<string, unknown>;
+      }>(mcpJsonPath);
+      const config: { mcpServers: Record<string, unknown> } = {
+        mcpServers: existingConfig?.mcpServers || {},
+      };
+
+      // Add/update servers
+      for (const server of servers) {
+        const serverConfig: Record<string, unknown> = {};
+
+        // Add fields based on server configuration
+        if (server.command) {
+          serverConfig.command = server.command;
+        }
+        if (server.args) {
+          serverConfig.args = server.args;
+        }
+        if (server.env) {
+          serverConfig.env = EnvVarTransformer.toCursor(server.env) as Record<
+            string,
+            string
+          >;
+        }
+        if (server.url) {
+          serverConfig.url = server.url;
+        }
+        if (server.headers) {
+          serverConfig.headers = EnvVarTransformer.toCursor(
+            server.headers,
+          ) as Record<string, string>;
+        }
+        if (server.auth) {
+          serverConfig.auth = this.toCursorAuth(server.auth);
+        }
+
+        config.mcpServers[server.name] = serverConfig;
+      }
+
+      // Write config
+      await fileOps.writeJSON(mcpJsonPath, config);
+
+      return {
+        success: true,
+        count: servers.length,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        count: 0,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Unknown error writing MCP servers",
+      };
+    }
+  }
+
+  /**
+   * Delete an MCP server from .cursor/mcp.json
+   */
+  override async deleteMCPServer(name: string): Promise<void> {
+    const mcpJsonPath = await this.getMcpConfigPath();
+
+    const config = await fileOps.readJSON<{
+      mcpServers?: Record<string, unknown>;
+    }>(mcpJsonPath);
+
+    if (config?.mcpServers && typeof config.mcpServers === "object") {
+      delete config.mcpServers[name];
+      await fileOps.writeJSON(mcpJsonPath, config);
+    }
+  }
+
+  // Removed duplicate env var transformation methods
+  // Now using unified EnvVarTransformer from utils
+
+  private toCursorAuth(auth: MCPOAuth): Record<string, unknown> {
+    const cursorAuth: Record<string, unknown> = {};
+
+    if (auth.client_id) {
+      cursorAuth.CLIENT_ID = auth.client_id;
+    }
+    if (auth.client_secret) {
+      cursorAuth.CLIENT_SECRET = auth.client_secret;
+    }
+    if (auth.scopes && auth.scopes.length > 0) {
+      cursorAuth.scopes = auth.scopes;
+    }
+
+    return EnvVarTransformer.toCursor(cursorAuth) as Record<string, unknown>;
+  }
+
+  private fromCursorAuth(
+    rawAuth: Record<string, unknown>,
+  ): MCPOAuth | undefined {
+    const auth: MCPOAuth = {
+      client_id: "",
+      client_secret: "",
+    };
+
+    const clientId = rawAuth.CLIENT_ID ?? rawAuth.client_id;
+    const clientSecret = rawAuth.CLIENT_SECRET ?? rawAuth.client_secret;
+
+    if (typeof clientId === "string") {
+      auth.client_id = clientId;
+    }
+    if (typeof clientSecret === "string") {
+      auth.client_secret = clientSecret;
+    }
+
+    if (Array.isArray(rawAuth.scopes)) {
+      auth.scopes = rawAuth.scopes.filter(
+        (scope): scope is string => typeof scope === "string",
+      );
+    } else if (typeof rawAuth.scopes === "string") {
+      auth.scopes = rawAuth.scopes.split(/\s+/).filter(Boolean);
+    }
+
+    if (!auth.client_id && !auth.client_secret && !auth.scopes?.length) {
+      return undefined;
+    }
+
+    return auth;
+  }
+}
