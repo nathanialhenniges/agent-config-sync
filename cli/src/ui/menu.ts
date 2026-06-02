@@ -19,6 +19,12 @@ export interface Direction {
   target: ToolName;
 }
 
+/** What the top-level action menu can return. */
+export type Action =
+  | { kind: "update"; source: ToolName; target: ToolName }
+  | { kind: "converge" }
+  | { kind: "quit" };
+
 /** All ordered source→target pairs from the detected tools. */
 export function directionChoices(
   tools: ToolName[],
@@ -101,4 +107,68 @@ export async function confirmApply(): Promise<boolean> {
     },
   ]);
   return ok;
+}
+
+/**
+ * Top-level action menu: one "bring <target> up to date (from <source>)" option
+ * per ordered pair, plus converge-everything and quit.
+ */
+export async function actionMenu(tools: ToolName[]): Promise<Action> {
+  const choices: { name: string; value: Action }[] = [];
+  for (const target of tools) {
+    for (const source of tools) {
+      if (source === target) continue;
+      choices.push({
+        name: `Bring ${chalk.cyan(target)} up to date  ${chalk.gray(
+          `(from ${source})`,
+        )}`,
+        value: { kind: "update", source, target },
+      });
+    }
+  }
+  choices.push({
+    name: "Converge everything (bring all tools to the same level)",
+    value: { kind: "converge" },
+  });
+  choices.push({ name: chalk.gray("Quit"), value: { kind: "quit" } });
+
+  const { action } = await inquirer.prompt<{ action: Action }>([
+    {
+      type: "select",
+      name: "action",
+      message: "What would you like to do?",
+      choices,
+    },
+  ]);
+  return action;
+}
+
+/** Item-level checkbox for a single collection surface; all pre-checked. */
+export async function pickItems(
+  label: string,
+  names: string[],
+): Promise<string[]> {
+  if (names.length === 0) return [];
+  const { items } = await inquirer.prompt<{ items: string[] }>([
+    {
+      type: "checkbox",
+      name: "items",
+      message: `${label}: which items? (space to toggle, enter to confirm)`,
+      choices: names.map((n) => ({ name: n, value: n, checked: true })),
+    },
+  ]);
+  return items;
+}
+
+/** Pick which tool's settings/instructions win when converging. */
+export async function pickWinner(tools: ToolName[]): Promise<ToolName> {
+  const { winner } = await inquirer.prompt<{ winner: ToolName }>([
+    {
+      type: "select",
+      name: "winner",
+      message: "Which tool's settings/instructions should win?",
+      choices: tools.map((t) => ({ name: t, value: t })),
+    },
+  ]);
+  return winner;
 }

@@ -1,9 +1,11 @@
 /**
- * The interactive experience: detect → status board → pick → preview → apply.
+ * The interactive experience, overview-first: detect → overview → action →
+ * (per-direction board → pick surfaces → pick items → preview → apply) or
+ * (converge everything).
  *
- * Bare `vsync` (and `vsync --user`) launch this. It reuses the proven engine:
- * status from surface-status, visual preview from preview, and the actual write
- * via the existing `syncCommand` (so backups/rollback/manifest all still apply).
+ * Bare `vsync` (and `vsync --user`) launch this. It reads via surface-status /
+ * overview / preview and writes via the sync-runner (which handles backups and
+ * rollback) — this module only orchestrates the prompts.
  *
  * @since fork
  */
@@ -11,21 +13,36 @@
 import { cwd } from "node:process";
 import chalk from "chalk";
 import { detectTools } from "@src/commands/init.js";
-import { syncCommand } from "@src/commands/sync.js";
-import { loadConfig, saveConfig } from "@src/core/config-manager.js";
-import type {
-  ConfigLevel,
-  SyncConfig,
-  ToolName,
-  VSyncConfig,
-} from "@src/types/config.js";
-import { confirmApply, pickDirection, pickSurfaces } from "./menu.js";
+import {
+  applyDirectional,
+  converge,
+  type RunResult,
+  type SurfaceSelection,
+} from "@src/core/sync-runner.js";
+import type { ConfigLevel, ToolName } from "@src/types/config.js";
+import {
+  actionMenu,
+  confirmApply,
+  pickItems,
+  pickSurfaces,
+  pickWinner,
+} from "./menu.js";
+import { computeOverview, renderOverview } from "./overview.js";
 import { buildPreview, renderPreview } from "./preview.js";
 import {
   computeSurfaceStatus,
+  SURFACE_LABELS,
   type StatusBoard,
   type SurfaceKey,
 } from "./surface-status.js";
+
+/** Collection surfaces support item-level selection; the rest are whole-file. */
+const COLLECTION_KEYS = ["skills", "mcp", "commands", "agents"] as const;
+type CollectionKey = (typeof COLLECTION_KEYS)[number];
+
+function isCollectionKey(key: SurfaceKey): key is CollectionKey {
+  return (COLLECTION_KEYS as readonly SurfaceKey[]).includes(key);
+}
 
 export async function runInteractive(opts: { user?: boolean }): Promise<void> {
   const level: ConfigLevel = opts.user ? "user" : "project";
@@ -47,10 +64,31 @@ export async function runInteractive(opts: { user?: boolean }): Promise<void> {
     return;
   }
 
-  // 2. Direction
-  const { source, target } = await pickDirection(detected);
+  // 2. Overview — the first thing shown
+  const overview = await computeOverview({
+    tools: detected,
+    projectDir,
+    level,
+  });
+  console.log(renderOverview(overview) + "\n");
 
-  // 3. Status board
+  // 3. Action
+  const action = await actionMenu(detected);
+  if (action.kind === "quit") return;
+  if (action.kind === "update") {
+    await runUpdate(action.source, action.target, projectDir, level);
+    return;
+  }
+  await runConverge(detected, projectDir, level);
+}
+
+/** Single-direction flow: board → surfaces → items → preview → apply. */
+async function runUpdate(
+  source: ToolName,
+  target: ToolName,
+  projectDir: string,
+  level: ConfigLevel,
+): Promise<void> {
   const board = await computeSurfaceStatus({
     sourceTool: source,
     targetTool: target,
@@ -59,35 +97,119 @@ export async function runInteractive(opts: { user?: boolean }): Promise<void> {
   });
   console.log("\n" + renderBoard(board, level) + "\n");
 
-  // 4. Pick surfaces
-  const chosen = await pickSurfaces(board);
-  if (chosen.length === 0) {
+  const surfaces = await pickSurfaces(board);
+  if (surfaces.length === 0) {
     console.log(chalk.gray("\nNothing selected — done."));
     return;
   }
 
-  // 5. Visual preview
+  // Item-level selection for the chosen collection surfaces.
+  const selection = await pickSelection(
+    source,
+    target,
+    projectDir,
+    level,
+    surfaces,
+  );
+
   const previews = await buildPreview({
     sourceTool: source,
     targetTool: target,
     projectDir,
     level,
-    surfaces: chosen,
+    surfaces,
   });
   console.log("\n" + chalk.bold("Preview of changes") + "\n");
   console.log(renderPreview(previews));
   console.log("");
 
-  // 6. Confirm
   if (!(await confirmApply())) {
     console.log(chalk.gray("Cancelled — nothing was written."));
     return;
   }
 
-  // 7. Persist the choice and apply through the proven sync path
-  await persistChoices({ source, target, chosen, level, projectDir });
   console.log(chalk.bold("\nApplying…"));
-  await syncCommand({ yes: true, user: level === "user" });
+  const res = await applyDirectional({
+    source,
+    target,
+    projectDir,
+    level,
+    surfaces,
+    selection,
+  });
+  console.log(renderRunSummary(res));
+}
+
+/**
+ * Offer item-level selection for each chosen collection surface, deriving the
+ * candidate names from the preview's add/change/remove lines. Surfaces left out
+ * of the returned selection are synced whole (per the sync-runner contract).
+ */
+async function pickSelection(
+  source: ToolName,
+  target: ToolName,
+  projectDir: string,
+  level: ConfigLevel,
+  surfaces: SurfaceKey[],
+): Promise<SurfaceSelection> {
+  const selection: SurfaceSelection = {};
+  for (const key of surfaces) {
+    if (!isCollectionKey(key)) continue;
+    const [preview] = await buildPreview({
+      sourceTool: source,
+      targetTool: target,
+      projectDir,
+      level,
+      surfaces: [key],
+    });
+    const names = (preview?.lines ?? [])
+      .filter(
+        (l) => l.kind === "add" || l.kind === "change" || l.kind === "remove",
+      )
+      .map((l) => l.text);
+    if (names.length === 0) continue;
+    selection[key] = await pickItems(SURFACE_LABELS[key], names);
+  }
+  return selection;
+}
+
+/** Converge flow: pick surfaces over the first pair → winner → apply. */
+async function runConverge(
+  tools: ToolName[],
+  projectDir: string,
+  level: ConfigLevel,
+): Promise<void> {
+  const board = await computeSurfaceStatus({
+    sourceTool: tools[0]!,
+    targetTool: tools[1]!,
+    projectDir,
+    level,
+  });
+  const surfaces = await pickSurfaces(board);
+  if (surfaces.length === 0) {
+    console.log(chalk.gray("\nNothing selected — done."));
+    return;
+  }
+
+  let settingsWinner: ToolName | undefined;
+  if (surfaces.includes("settings") || surfaces.includes("instructions")) {
+    settingsWinner = await pickWinner(tools);
+  }
+
+  if (!(await confirmApply())) {
+    console.log(chalk.gray("Cancelled — nothing was written."));
+    return;
+  }
+
+  console.log(chalk.bold("\nConverging…"));
+  const results = await converge({
+    tools,
+    projectDir,
+    level,
+    surfaces,
+    ...(settingsWinner ? { settingsWinner } : {}),
+  });
+  for (const res of results) console.log(renderRunSummary(res));
 }
 
 /** Render the surface status board for a source→target direction. */
@@ -119,45 +241,20 @@ export function renderBoard(board: StatusBoard, level: ConfigLevel): string {
   return [header, "", ...rows].join("\n");
 }
 
-function surfacesToSyncConfig(chosen: SurfaceKey[]): SyncConfig {
-  const has = (k: SurfaceKey) => chosen.includes(k);
-  return {
-    skills: has("skills"),
-    mcp: has("mcp"),
-    agents: has("agents"),
-    commands: has("commands"),
-    instructions: has("instructions"),
-    settings: has("settings"),
-  };
-}
-
-async function persistChoices(p: {
-  source: ToolName;
-  target: ToolName;
-  chosen: SurfaceKey[];
-  level: ConfigLevel;
-  projectDir: string;
-}): Promise<void> {
-  // For user scope, preserve the language preference stored in the same file.
-  let language: VSyncConfig["language"];
-  if (p.level === "user") {
-    try {
-      language = (await loadConfig("user", p.projectDir)).language;
-    } catch {
-      // no existing user config
-    }
-  }
-
-  const config: VSyncConfig = {
-    version: "1.0.0",
-    level: p.level,
-    source_tool: p.source,
-    target_tools: [p.target],
-    sync_config: surfacesToSyncConfig(p.chosen),
-    // Copy skills (predictable, each tool owns its dir); also prevents the
-    // engine's first-run symlink prompt from interrupting the UI flow.
-    use_symlinks_for_skills: false,
-    ...(language ? { language } : {}),
-  };
-  await saveConfig(config, p.level, p.projectDir);
+/** One-line-per-tally summary of an applied run, plus any warnings. */
+function renderRunSummary(res: RunResult): string {
+  const out: string[] = [];
+  const head = `${chalk.cyan(res.source)} ${chalk.dim("→")} ${chalk.cyan(
+    res.target,
+  )}`;
+  const tally = [
+    res.created ? chalk.green(`+${res.created} created`) : "",
+    res.updated ? chalk.yellow(`~${res.updated} updated`) : "",
+    res.deleted ? chalk.red(`-${res.deleted} deleted`) : "",
+  ].filter(Boolean);
+  out.push(
+    `${head}  ${tally.length ? tally.join("  ") : chalk.gray("no changes")}`,
+  );
+  for (const w of res.warnings) out.push(chalk.yellow(`  ⚠ ${w}`));
+  return out.join("\n");
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionMenu,
   defaultSelection,
   directionChoices,
+  pickItems,
+  pickWinner,
   selectableSurfaces,
 } from "@src/ui/menu.js";
 import { renderBoard } from "@src/ui/run.js";
@@ -56,6 +59,18 @@ describe("menu helpers", () => {
 
   it("defaultSelection pre-checks only differing surfaces", () => {
     expect(defaultSelection(board)).toEqual(["skills", "settings"]);
+  });
+
+  it("exposes the new interactive prompts", () => {
+    // Prompt wrappers are thin inquirer calls; assert they exist and are async.
+    expect(typeof actionMenu).toBe("function");
+    expect(typeof pickItems).toBe("function");
+    expect(typeof pickWinner).toBe("function");
+  });
+
+  it("pickItems short-circuits to [] for an empty candidate list", async () => {
+    // No items means no prompt — safe to call without mocking inquirer.
+    await expect(pickItems("Skills", [])).resolves.toEqual([]);
   });
 });
 
