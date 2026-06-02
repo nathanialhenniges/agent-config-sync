@@ -15,9 +15,14 @@
  * @since fork
  */
 
+import { homedir } from "node:os";
 import chalk from "chalk";
 import type { ToolAdapter } from "@src/adapters/base.js";
 import { getAdapter } from "@src/adapters/registry.js";
+import {
+  discoverClaudeExtras,
+  type ClaudeMcpExtras,
+} from "@src/core/mcp-discovery.js";
 import type { NormalizedSettings } from "@src/core/settings-mapper.js";
 import type { ConfigLevel, ToolName } from "@src/types/config.js";
 import {
@@ -48,6 +53,12 @@ export interface Overview {
   tools: ToolName[];
   level: ConfigLevel;
   surfaces: OverviewSurface[];
+  /**
+   * Claude-only extras shown for awareness, not part of the syncable comparison:
+   * per-project servers and account-level claude.ai connectors. Present only
+   * when claude-code is among the tools. @since fork
+   */
+  claudeExtras?: ClaudeMcpExtras;
 }
 
 /** Surfaces backed by an adapter list read (name + hash items). */
@@ -188,11 +199,21 @@ export async function computeOverview(params: {
   // --- settings ---
   surfaceMap.set("settings", await settingsSurface(adapters));
 
-  return {
+  const overview: Overview = {
     tools,
     level,
     surfaces: SURFACE_ORDER.map((k) => surfaceMap.get(k)!),
   };
+
+  // Claude-only extras: per-project servers + account connectors. At project
+  // scope the current project's servers are already on the board, so exclude it.
+  if (tools.includes("claude-code")) {
+    overview.claudeExtras = await discoverClaudeExtras(
+      level === "project" ? { exclude: projectDir } : {},
+    );
+  }
+
+  return overview;
 }
 
 async function instructionSurface(
@@ -344,5 +365,73 @@ export function renderOverview(o: Overview): string {
     }
   }
 
+  renderClaudeExtras(o.claudeExtras, out);
   return out.join("\n");
+}
+
+/** Replace the home-dir prefix of a path with `~`. */
+function abbrevHome(p: string): string {
+  const home = homedir();
+  if (p === home) return "~";
+  return p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
+}
+
+/**
+ * Render the Claude-only "other MCP servers" section: project-scoped servers
+ * (synced by running inside that project) and the read-only claude.ai account
+ * connectors with Codex setup hints.
+ */
+function renderClaudeExtras(
+  extras: ClaudeMcpExtras | undefined,
+  out: string[],
+): void {
+  if (!extras) return;
+  const { projectServers, accountConnectors } = extras;
+  if (projectServers.length === 0 && accountConnectors.length === 0) return;
+
+  out.push("");
+  out.push(
+    chalk.bold("Claude — other MCP servers (not in the global sync set):"),
+  );
+
+  if (projectServers.length > 0) {
+    out.push(
+      chalk.dim(
+        "  project-scoped — sync by running the tool inside that project:",
+      ),
+    );
+    const width = Math.max(
+      ...projectServers.map((p) => abbrevHome(p.project).length),
+    );
+    for (const p of projectServers) {
+      out.push(
+        `    ${pad(abbrevHome(p.project), width)}  ${chalk.cyan(p.servers.join(", "))}`,
+      );
+    }
+  }
+
+  if (accountConnectors.length > 0) {
+    out.push(
+      chalk.dim(
+        "  claude.ai account connectors — managed in your Claude account, not synced:",
+      ),
+    );
+    for (const c of accountConnectors) {
+      if (c.codexSnippet) {
+        out.push(
+          `    ${chalk.cyan(c.name)} ${chalk.dim(`→ add to Codex (${c.note}):`)}`,
+        );
+        for (const line of c.codexSnippet.split("\n")) {
+          out.push(chalk.dim(`        ${line}`));
+        }
+      } else {
+        out.push(`    ${chalk.cyan(c.name)} ${chalk.dim(`— ${c.note}`)}`);
+      }
+    }
+    out.push(
+      chalk.dim(
+        "  (list is approximate — from a local marker, not your live account)",
+      ),
+    );
+  }
 }

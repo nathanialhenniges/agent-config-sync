@@ -171,26 +171,34 @@ export class ClaudeCodeAdapter extends BaseAdapter {
   }
 
   /**
-   * Read all MCP servers configured for Claude Code.
+   * Read the MCP servers Claude Code resolves at THIS scope — the set that is
+   * actually syncable here. Claude scatters servers across several files, so we
+   * merge all the file sources for the scope (later = higher precedence):
    *
-   * Beyond the primary config (project `.mcp.json`, or user-scope `mcpServers`
-   * in `~/.claude.json`), this also merges *local-scope* servers — the ones
-   * `claude mcp add` writes by default (without `-s project`/`-s user`), which
-   * Claude stores under `projects["<absolute-project-path>"].mcpServers` in
-   * `~/.claude.json`. Vanilla vsync misses these, so a server a user added the
-   * default way would silently never sync to Codex. Primary-scope entries win
-   * on name conflicts.
+   * - user scope:    `~/.claude/mcp.json` → `~/.claude.json` top-level `mcpServers`
+   * - project scope: `~/.claude.json` projects[dir] (local) → `.claude/settings.json`
+   *                  (+ `settings.local.json`) `mcpServers` → project `.mcp.json`
+   *
+   * (Account-level "claude.ai" connectors are NOT in any file and are handled
+   * separately as display-only — see core/mcp-discovery.ts.)
    * @since fork
    */
   override async readMCPServers(): Promise<MCPServer[]> {
-    const primary = await this.readServersFromPrimary();
-    const local = await this.readLocalScopeServers();
+    const sources: MCPServer[][] =
+      this.config.level === "user"
+        ? [
+            await this.readGlobalExtraServers(),
+            await this.readServersFromPrimary(),
+          ]
+        : [
+            await this.readLocalScopeServers(),
+            await this.readProjectSettingsServers(),
+            await this.readServersFromPrimary(),
+          ];
 
-    // Merge with primary winning: local first, primary overwrites by name.
+    // Later sources overwrite earlier ones by name.
     const byName = new Map<string, MCPServer>();
-    for (const server of [...local, ...primary]) {
-      byName.set(server.name, server);
-    }
+    for (const server of sources.flat()) byName.set(server.name, server);
     return Array.from(byName.values());
   }
 
@@ -232,6 +240,36 @@ export class ClaudeCodeAdapter extends BaseAdapter {
       );
       return [];
     }
+  }
+
+  /**
+   * User-scope extra global file `~/.claude/mcp.json` — a separate source Claude
+   * Code reads in addition to `~/.claude.json`'s top-level `mcpServers`.
+   */
+  private async readGlobalExtraServers(): Promise<MCPServer[]> {
+    const path = join(homedir(), ".claude", "mcp.json");
+    const config = await fileOps.readJSON<{
+      mcpServers?: Record<string, unknown>;
+    }>(path);
+    return this.parseServerRecord(config?.mcpServers);
+  }
+
+  /**
+   * Project-scope servers declared under `mcpServers` in `.claude/settings.json`
+   * / `.claude/settings.local.json` (a real, file-based source — e.g. a project's
+   * `figma` server — that lives outside `.mcp.json` and `~/.claude.json`).
+   */
+  private async readProjectSettingsServers(): Promise<MCPServer[]> {
+    const byName = new Map<string, MCPServer>();
+    for (const rel of this.settingsFiles()) {
+      const data = await fileOps.readJSON<{
+        mcpServers?: Record<string, unknown>;
+      }>(this.resolvePath(rel));
+      for (const s of this.parseServerRecord(data?.mcpServers)) {
+        byName.set(s.name, s);
+      }
+    }
+    return Array.from(byName.values());
   }
 
   /** Parse a Claude `mcpServers` record into normalized MCPServer[]. */

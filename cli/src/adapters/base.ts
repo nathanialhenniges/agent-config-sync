@@ -385,8 +385,8 @@ export abstract class BaseAdapter implements ToolAdapter {
       const items: T[] = [];
 
       for (const entry of entries) {
-        // Only process directories
-        if (!entry.isDirectory()) continue;
+        // Only process directories; skip dot-dirs (e.g. Codex's .system).
+        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
 
         const itemName = entry.name;
         const itemPath = join(itemsDir, entry.name, fileName);
@@ -459,8 +459,13 @@ export abstract class BaseAdapter implements ToolAdapter {
       const items: T[] = [];
 
       for (const entry of entries) {
-        // Only process files with correct extension
-        if (!entry.isFile() || !entry.name.endsWith(fileExtension)) continue;
+        // Only process files with correct extension; skip dotfiles.
+        if (
+          !entry.isFile() ||
+          entry.name.startsWith(".") ||
+          !entry.name.endsWith(fileExtension)
+        )
+          continue;
 
         const itemName = entry.name.slice(0, -fileExtension.length);
         const itemPath = join(itemsDir, entry.name);
