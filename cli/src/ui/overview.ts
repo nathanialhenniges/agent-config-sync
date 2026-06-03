@@ -15,7 +15,6 @@
  * @since fork
  */
 
-import { homedir } from "node:os";
 import chalk from "chalk";
 import type { ToolAdapter } from "@src/adapters/base.js";
 import { getAdapter } from "@src/adapters/registry.js";
@@ -30,6 +29,16 @@ import {
   SURFACE_ORDER,
   type SurfaceKey,
 } from "./surface-status.js";
+import {
+  abbrevHome,
+  badge,
+  card,
+  glyph,
+  pad,
+  rule,
+  truncateList,
+  type BadgeKind,
+} from "./theme.js";
 
 /** One tool's standing for a single surface. */
 export interface ToolSurfaceCell {
@@ -306,132 +315,156 @@ async function settingsSurface(
 
 // ── Terminal rendering ───────────────────────────────────────────────────────
 
-/** Cell value for the table: count, ✓ for in-sync presence, — for unsupported. */
-function cellText(cell: ToolSurfaceCell, inSync: boolean): string {
-  if (!cell.supported) return chalk.dim("—");
-  if (inSync)
-    return cell.count === 0 ? chalk.dim("0") : chalk.green(`${cell.count}`);
-  return chalk.yellow(`${cell.count}`);
+/** Overall status of a surface row (drives the dot + worded flag). */
+function surfaceKind(s: OverviewSurface): BadgeKind {
+  const supported = s.perTool.filter((c) => c.supported);
+  if (supported.length === 0) return "na";
+  if (!s.inSync) return "differs";
+  return supported.every((c) => c.count === 0) ? "empty" : "synced";
 }
 
-/** Strip ANSI SGR color codes (ESC[…m) so padding aligns on visible width. */
-const ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-function pad(s: string, width: number): string {
-  const visible = s.replace(ANSI_RE, "");
-  return s + " ".repeat(Math.max(0, width - visible.length));
+/** A single tool's count cell, colored by its role in the row. */
+function cellText(cell: ToolSurfaceCell, s: OverviewSurface): string {
+  if (!cell.supported) return chalk.dim(glyph.na);
+  if (cell.count === 0) return chalk.dim("0");
+  if (!s.inSync) {
+    return s.onlyIn[cell.tool]?.length
+      ? chalk.yellow(`${cell.count}`)
+      : chalk.white(`${cell.count}`);
+  }
+  return chalk.green(`${cell.count}`);
 }
 
 /**
- * Render the overview as a clean chalk table: a column per tool, a row per
- * surface, with the itemized mismatches printed under any surface that is not
- * in sync. This is the headline screen, so mismatches are made obvious.
+ * Render the dashboard: a header card with a one-line verdict, a light-ruled
+ * comparison table (dot + counts + worded status), the itemized mismatches as a
+ * truncated tree under each differing row, a legend, and the demoted Claude
+ * extras card.
  */
 export function renderOverview(o: Overview): string {
   const out: string[] = [];
-  const labelWidth = Math.max(
-    "Surface".length,
-    ...o.surfaces.map((s) => s.label.length),
-  );
-  const colWidth = Math.max(6, ...o.tools.map((t) => t.length));
 
-  // Header.
-  const header =
-    pad(chalk.bold("Surface"), labelWidth) +
+  // --- header card ---
+  const inSync = o.surfaces.filter((s) => s.inSync).length;
+  const differ = o.surfaces.length - inSync;
+  const verdict =
+    differ === 0
+      ? chalk.green(`all ${o.surfaces.length} surfaces in sync`)
+      : `${chalk.green(`${inSync} in sync`)} ${chalk.dim("·")} ${chalk.yellow(`${differ} need attention`)}`;
+  const headerBody =
+    `${chalk.dim("Comparing")}  ${o.tools.map((t) => chalk.cyan(t)).join(chalk.dim("  ·  "))}   ${chalk.dim(`(${o.level} scope)`)}\n` +
+    verdict;
+  out.push(card(headerBody, { title: "agent-config-sync" }));
+  out.push("");
+
+  // --- comparison table ---
+  const labelW =
+    Math.max("Surface".length, ...o.surfaces.map((s) => s.label.length)) + 3;
+  const colW = Math.max(13, ...o.tools.map((t) => t.length + 2));
+
+  out.push(
     "  " +
-    o.tools.map((t) => pad(chalk.bold(t), colWidth)).join("  ") +
-    "  " +
-    chalk.bold("Sync");
-  out.push(header);
+      pad(chalk.bold("Surface"), labelW) +
+      o.tools.map((t) => pad(chalk.bold(t), colW)).join("") +
+      chalk.bold("Status"),
+  );
+  out.push("  " + rule(labelW + colW * o.tools.length + 10));
 
   for (const s of o.surfaces) {
-    const cells = o.tools.map((tool) => {
-      const cell = s.perTool.find((c) => c.tool === tool)!;
-      return pad(cellText(cell, s.inSync), colWidth);
-    });
-    const flag = s.inSync ? chalk.green("✓") : chalk.red("✗");
-    out.push(pad(s.label, labelWidth) + "  " + cells.join("  ") + "  " + flag);
+    const b = badge(surfaceKind(s));
+    const cells = o.tools
+      .map((tool) =>
+        pad(cellText(s.perTool.find((c) => c.tool === tool)!, s), colW),
+      )
+      .join("");
+    out.push("  " + pad(`${b.dot} ${s.label}`, labelW) + cells + b.flag);
 
-    // Itemized mismatches for an out-of-sync surface.
     if (!s.inSync) {
       for (const tool of o.tools) {
         const extras = s.onlyIn[tool];
-        if (extras && extras.length > 0) {
-          out.push(
-            chalk.dim(`    only in ${tool}: `) +
-              chalk.yellow(extras.join(", ")),
-          );
-        }
+        if (!extras?.length) continue;
+        const { shown, more } = truncateList(extras, 4);
+        const list =
+          chalk.yellow(shown.join(", ")) +
+          (more ? chalk.dim(` +${more} more`) : "");
+        out.push(
+          chalk.dim(
+            `     ${glyph.branch} only ${tool} has${extras.length > 1 ? ` (${extras.length})` : ""}: `,
+          ) + list,
+        );
       }
     }
   }
 
-  renderClaudeExtras(o.claudeExtras, out);
+  // --- legend ---
+  out.push("");
+  out.push(
+    chalk.dim(
+      `  ${glyph.ok} synced   ${glyph.diff} differs   ${glyph.empty} empty   ${glyph.na} n/a   ·   number = items present`,
+    ),
+  );
+
+  const extras = renderClaudeExtras(o.claudeExtras);
+  if (extras) {
+    out.push("");
+    out.push(extras);
+  }
   return out.join("\n");
 }
 
-/** Replace the home-dir prefix of a path with `~`. */
-function abbrevHome(p: string): string {
-  const home = homedir();
-  if (p === home) return "~";
-  return p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p;
-}
-
 /**
- * Render the Claude-only "other MCP servers" section: project-scoped servers
- * (synced by running inside that project) and the read-only claude.ai account
- * connectors with Codex setup hints.
+ * The Claude-only "other MCP servers" section as a demoted secondary card:
+ * project-scoped servers (synced by running inside that project) + read-only
+ * claude.ai account connectors with Codex setup snippets. Returns null if none.
  */
 function renderClaudeExtras(
   extras: ClaudeMcpExtras | undefined,
-  out: string[],
-): void {
-  if (!extras) return;
+): string | null {
+  if (!extras) return null;
   const { projectServers, accountConnectors } = extras;
-  if (projectServers.length === 0 && accountConnectors.length === 0) return;
+  if (projectServers.length === 0 && accountConnectors.length === 0)
+    return null;
 
-  out.push("");
-  out.push(
-    chalk.bold("Claude — other MCP servers (not in the global sync set):"),
-  );
+  const lines: string[] = [];
 
   if (projectServers.length > 0) {
-    out.push(
-      chalk.dim(
-        "  project-scoped — sync by running the tool inside that project:",
-      ),
+    lines.push(
+      chalk.dim("project-scoped — run the tool inside that project to sync:"),
     );
     const width = Math.max(
       ...projectServers.map((p) => abbrevHome(p.project).length),
     );
     for (const p of projectServers) {
-      out.push(
-        `    ${pad(abbrevHome(p.project), width)}  ${chalk.cyan(p.servers.join(", "))}`,
+      lines.push(
+        `  ${pad(abbrevHome(p.project), width)}  ${chalk.cyan(p.servers.join(", "))}`,
       );
     }
   }
 
   if (accountConnectors.length > 0) {
-    out.push(
-      chalk.dim(
-        "  claude.ai account connectors — managed in your Claude account, not synced:",
-      ),
+    if (lines.length) lines.push("");
+    lines.push(
+      chalk.dim("claude.ai connectors — managed in your account, not synced:"),
     );
     for (const c of accountConnectors) {
       if (c.codexSnippet) {
-        out.push(
-          `    ${chalk.cyan(c.name)} ${chalk.dim(`→ add to Codex (${c.note}):`)}`,
+        lines.push(
+          `  ${chalk.cyan(c.name)} ${chalk.dim(`→ add to Codex (${c.note}):`)}`,
         );
         for (const line of c.codexSnippet.split("\n")) {
-          out.push(chalk.dim(`        ${line}`));
+          lines.push(chalk.dim(`      ${line}`));
         }
       } else {
-        out.push(`    ${chalk.cyan(c.name)} ${chalk.dim(`— ${c.note}`)}`);
+        lines.push(`  ${chalk.cyan(c.name)} ${chalk.dim(`— ${c.note}`)}`);
       }
     }
-    out.push(
-      chalk.dim(
-        "  (list is approximate — from a local marker, not your live account)",
-      ),
+    lines.push(
+      chalk.dim("approximate — from a local marker, not your live account"),
     );
   }
+
+  return card(lines.join("\n"), {
+    title: chalk.dim("Claude · other MCP servers"),
+    dim: true,
+  });
 }

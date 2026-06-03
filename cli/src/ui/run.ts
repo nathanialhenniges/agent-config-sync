@@ -48,7 +48,7 @@ export async function runInteractive(opts: { user?: boolean }): Promise<void> {
   const level: ConfigLevel = opts.user ? "user" : "project";
   const projectDir = opts.user ? (process.env.HOME ?? cwd()) : cwd();
 
-  console.log(chalk.bold("\n🔁 agent-config-sync\n"));
+  console.log("");
 
   // 1. Detect tools
   const detected = await detectTools(projectDir);

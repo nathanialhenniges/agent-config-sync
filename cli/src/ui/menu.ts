@@ -1,12 +1,13 @@
 /**
- * Interactive menu prompts (inquirer) + the pure selection helpers behind them.
- * The pure helpers are unit-tested; the prompt wrappers are thin.
+ * Interactive menu prompts (@clack/prompts) + the pure selection helpers behind
+ * them. The pure helpers are unit-tested; the prompt wrappers are thin shells
+ * that map our data onto clack's select/multiselect/confirm and exit cleanly on
+ * cancel (Ctrl-C / Esc).
  *
  * @since fork
  */
 
-import chalk from "chalk";
-import inquirer from "inquirer";
+import { cancel, confirm, isCancel, multiselect, select } from "@clack/prompts";
 import type { ToolName } from "@src/types/config.js";
 import type {
   StatusBoard,
@@ -49,64 +50,61 @@ export function defaultSelection(board: StatusBoard): SurfaceKey[] {
   return board.surfaces.filter((s) => s.state === "differs").map((s) => s.key);
 }
 
-function statusHint(s: SurfaceStatus): string {
+/** A short hint string for a surface (shown dimmed beside its label). */
+export function statusHint(s: SurfaceStatus): string {
   switch (s.state) {
     case "differs":
-      return chalk.yellow(
-        `  — ${s.diffCount} change${s.diffCount === 1 ? "" : "s"}`,
-      );
+      return `${s.diffCount} change${s.diffCount === 1 ? "" : "s"}`;
     case "in-sync":
-      return chalk.gray("  — in sync");
+      return "in sync";
     case "empty":
-      return chalk.gray("  — nothing yet");
+      return "nothing yet";
     default:
       return "";
   }
 }
 
+/** Exit gracefully when a clack prompt is cancelled (Ctrl-C / Esc). */
+function bail<T>(value: T | symbol): T {
+  if (isCancel(value)) {
+    cancel("Cancelled — nothing was written.");
+    process.exit(0);
+  }
+  return value as T;
+}
+
 export async function pickDirection(tools: ToolName[]): Promise<Direction> {
   const choices = directionChoices(tools);
   if (choices.length === 1) return choices[0]!.value;
-  const { dir } = await inquirer.prompt<{ dir: Direction }>([
-    {
-      type: "select",
-      name: "dir",
+  return bail(
+    await select<Direction>({
       message: "Sync direction (source → target)?",
-      choices,
-    },
-  ]);
-  return dir;
+      options: choices.map((c) => ({ value: c.value, label: c.name })),
+    }),
+  );
 }
 
 export async function pickSurfaces(board: StatusBoard): Promise<SurfaceKey[]> {
   const selectable = selectableSurfaces(board);
-  const def = new Set(defaultSelection(board));
-  const choices = selectable.map((s) => ({
-    name: `${s.label}${statusHint(s)}`,
-    value: s.key,
-    checked: def.has(s.key),
-  }));
-  const { surfaces } = await inquirer.prompt<{ surfaces: SurfaceKey[] }>([
-    {
-      type: "checkbox",
-      name: "surfaces",
-      message: "What do you want to sync? (space to toggle, enter to confirm)",
-      choices,
-    },
-  ]);
-  return surfaces;
+  if (selectable.length === 0) return [];
+  return bail(
+    await multiselect<SurfaceKey>({
+      message: "What to sync? (space toggles, enter confirms)",
+      options: selectable.map((s) => ({
+        value: s.key,
+        label: s.label,
+        hint: statusHint(s),
+      })),
+      initialValues: defaultSelection(board),
+      required: false,
+    }),
+  );
 }
 
 export async function confirmApply(): Promise<boolean> {
-  const { ok } = await inquirer.prompt<{ ok: boolean }>([
-    {
-      type: "confirm",
-      name: "ok",
-      message: "Apply these changes?",
-      default: true,
-    },
-  ]);
-  return ok;
+  return bail(
+    await confirm({ message: "Apply these changes?", initialValue: true }),
+  );
 }
 
 /**
@@ -114,61 +112,60 @@ export async function confirmApply(): Promise<boolean> {
  * per ordered pair, plus converge-everything and quit.
  */
 export async function actionMenu(tools: ToolName[]): Promise<Action> {
-  const choices: { name: string; value: Action }[] = [];
+  // clack's Option<Value> distributes over unions, so key the menu by string
+  // and map the chosen key back to an Action.
+  const options: { value: string; label: string; hint?: string }[] = [];
+  const byKey = new Map<string, Action>();
+  let i = 0;
   for (const target of tools) {
     for (const source of tools) {
       if (source === target) continue;
-      choices.push({
-        name: `Bring ${chalk.cyan(target)} up to date  ${chalk.gray(
-          `(from ${source})`,
-        )}`,
-        value: { kind: "update", source, target },
+      const key = `update:${i++}`;
+      byKey.set(key, { kind: "update", source, target });
+      options.push({
+        value: key,
+        label: `Bring ${target} up to date`,
+        hint: `from ${source}`,
       });
     }
   }
-  choices.push({
-    name: "Converge everything (bring all tools to the same level)",
-    value: { kind: "converge" },
+  byKey.set("converge", { kind: "converge" });
+  options.push({
+    value: "converge",
+    label: "Converge everything",
+    hint: "bring all tools to the same level",
   });
-  choices.push({ name: chalk.gray("Quit"), value: { kind: "quit" } });
+  byKey.set("quit", { kind: "quit" });
+  options.push({ value: "quit", label: "Quit" });
 
-  const { action } = await inquirer.prompt<{ action: Action }>([
-    {
-      type: "select",
-      name: "action",
-      message: "What would you like to do?",
-      choices,
-    },
-  ]);
-  return action;
+  const key = bail(
+    await select<string>({ message: "What would you like to do?", options }),
+  );
+  return byKey.get(key) ?? { kind: "quit" };
 }
 
-/** Item-level checkbox for a single collection surface; all pre-checked. */
+/** Item-level multiselect for a single collection surface; all pre-checked. */
 export async function pickItems(
   label: string,
   names: string[],
 ): Promise<string[]> {
   if (names.length === 0) return [];
-  const { items } = await inquirer.prompt<{ items: string[] }>([
-    {
-      type: "checkbox",
-      name: "items",
-      message: `${label}: which items? (space to toggle, enter to confirm)`,
-      choices: names.map((n) => ({ name: n, value: n, checked: true })),
-    },
-  ]);
-  return items;
+  return bail(
+    await multiselect<string>({
+      message: `${label}: which items?`,
+      options: names.map((n) => ({ value: n, label: n })),
+      initialValues: names,
+      required: false,
+    }),
+  );
 }
 
 /** Pick which tool's settings/instructions win when converging. */
 export async function pickWinner(tools: ToolName[]): Promise<ToolName> {
-  const { winner } = await inquirer.prompt<{ winner: ToolName }>([
-    {
-      type: "select",
-      name: "winner",
+  return bail(
+    await select<ToolName>({
       message: "Which tool's settings/instructions should win?",
-      choices: tools.map((t) => ({ name: t, value: t })),
-    },
-  ]);
-  return winner;
+      options: tools.map((t) => ({ value: t, label: t })),
+    }),
+  );
 }

@@ -71,13 +71,16 @@
     "prepack": "pnpm build"
   },
   "devDependencies": {
+    "@clack/prompts": "^0.11.0",
     "@iarna/toml": "^2.2.5",
     "@types/mock-fs": "^4.13.4",
     "@types/node": "^25.0.10",
     "@vitest/coverage-v8": "^4.0.18",
     "@vitest/ui": "^4.0.18",
+    "boxen": "^8.0.1",
     "chalk": "^5.6.2",
     "commander": "^14.0.2",
+    "figures": "^6.1.0",
     "diff": "^5.2.0",
     "@types/diff": "^5.2.3",
     "eslint": "^9.39.2",

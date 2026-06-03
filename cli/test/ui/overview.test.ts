@@ -240,9 +240,9 @@ describe("renderOverview", () => {
     const o = await run(["claude-code", "codex"]);
     const text = renderOverview(o);
 
-    expect(text).toContain("only in claude-code:");
+    expect(text).toContain("only claude-code has");
     expect(text).toContain("grill-me, tdd");
-    expect(text).toContain("only in codex:");
+    expect(text).toContain("only codex has");
     expect(text).toContain("linear, notion");
   });
 });
