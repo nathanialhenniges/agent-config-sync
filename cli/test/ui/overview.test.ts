@@ -211,15 +211,16 @@ describe("computeOverview with an instructions-unsupported tool", () => {
 describe("renderOverview", () => {
   afterEach(() => mockFs.restore());
 
-  it("renders a table header with the tool columns and a row per surface", async () => {
+  it("renders the header card + a block per surface", async () => {
     mockFs({ [dir]: { ".claude": {}, ".codex": {} } });
     const o = await run(["claude-code", "codex"]);
     const text = renderOverview(o);
 
-    expect(text).toContain("Surface");
+    // header card with the tool set
+    expect(text).toContain("agent-config-sync");
     expect(text).toContain("claude-code");
     expect(text).toContain("codex");
-    // one line per surface label
+    // one block per surface label
     expect(text).toContain("Skills");
     expect(text).toContain("MCP servers");
     expect(text).toContain("Settings & permissions");
@@ -240,9 +241,9 @@ describe("renderOverview", () => {
     const o = await run(["claude-code", "codex"]);
     const text = renderOverview(o);
 
-    expect(text).toContain("only claude-code has");
+    expect(text).toContain("only in claude-code");
     expect(text).toContain("grill-me, tdd");
-    expect(text).toContain("only codex has");
+    expect(text).toContain("only in codex");
     expect(text).toContain("linear, notion");
   });
 });

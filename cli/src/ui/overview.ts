@@ -29,16 +29,7 @@ import {
   SURFACE_ORDER,
   type SurfaceKey,
 } from "./surface-status.js";
-import {
-  abbrevHome,
-  badge,
-  card,
-  glyph,
-  pad,
-  rule,
-  truncateList,
-  type BadgeKind,
-} from "./theme.js";
+import { abbrevHome, card, glyph, pad, type BadgeKind } from "./theme.js";
 
 /** One tool's standing for a single surface. */
 export interface ToolSurfaceCell {
@@ -315,7 +306,7 @@ async function settingsSurface(
 
 // ── Terminal rendering ───────────────────────────────────────────────────────
 
-/** Overall status of a surface row (drives the dot + worded flag). */
+/** Overall status of a surface (drives the leading marker + word). */
 function surfaceKind(s: OverviewSurface): BadgeKind {
   const supported = s.perTool.filter((c) => c.supported);
   if (supported.length === 0) return "na";
@@ -323,26 +314,72 @@ function surfaceKind(s: OverviewSurface): BadgeKind {
   return supported.every((c) => c.count === 0) ? "empty" : "synced";
 }
 
-/** A single tool's count cell, colored by its role in the row. */
-function cellText(cell: ToolSurfaceCell, s: OverviewSurface): string {
-  if (!cell.supported) return chalk.dim(glyph.na);
-  if (cell.count === 0) return chalk.dim("0");
-  if (!s.inSync) {
-    return s.onlyIn[cell.tool]?.length
-      ? chalk.yellow(`${cell.count}`)
-      : chalk.white(`${cell.count}`);
-  }
-  return chalk.green(`${cell.count}`);
+/** Max content width: the terminal, capped so nothing sprawls edge-to-edge. */
+function contentWidth(): number {
+  return Math.min(process.stdout.columns ?? 80, 100);
 }
 
+const KIND_MARKER: Record<BadgeKind, string> = {
+  differs: chalk.yellow(glyph.diff),
+  synced: chalk.green(glyph.ok),
+  empty: chalk.dim(glyph.empty),
+  na: chalk.dim(glyph.na),
+};
+const KIND_WORD: Record<BadgeKind, string> = {
+  differs: "differs",
+  synced: "synced",
+  empty: "empty",
+  na: "n/a",
+};
+
+/** Per-tool counts as `tool N · tool N`, colored by role; "—" if unsupported. */
+function countsLine(s: OverviewSurface, tools: ToolName[]): string {
+  return tools
+    .map((t) => {
+      const c = s.perTool.find((x) => x.tool === t)!;
+      const v = !c.supported
+        ? chalk.dim(glyph.na)
+        : c.count === 0
+          ? chalk.dim("0")
+          : s.inSync
+            ? chalk.green(`${c.count}`)
+            : s.onlyIn[t]?.length
+              ? chalk.yellow(`${c.count}`)
+              : chalk.white(`${c.count}`);
+      return `${chalk.dim(t)} ${v}`;
+    })
+    .join(chalk.dim("  ·  "));
+}
+
+/** Lay names out as a left-aligned, word-safe grid within `width`. */
+function itemGrid(items: string[], indent: number, width: number): string[] {
+  const avail = Math.max(20, width - indent);
+  const longest = Math.max(...items.map((i) => i.length));
+  const cell = Math.min(longest, avail) + 2;
+  const cols = Math.max(1, Math.floor(avail / cell));
+  const rows: string[] = [];
+  for (let i = 0; i < items.length; i += cols) {
+    const slice = items.slice(i, i + cols);
+    const line = slice
+      .map((it, idx) => (idx === slice.length - 1 ? it : it.padEnd(cell)))
+      .join("");
+    rows.push(" ".repeat(indent) + chalk.yellow(line));
+  }
+  return rows;
+}
+
+const MAX_ITEMS = 24; // safety cap per "only in" list
+
 /**
- * Render the dashboard: a header card with a one-line verdict, a light-ruled
- * comparison table (dot + counts + worded status), the itemized mismatches as a
- * truncated tree under each differing row, a legend, and the demoted Claude
- * extras card.
+ * Render the dashboard as per-surface cards: a header card with a one-line
+ * verdict, then one block per surface (marker + label + per-tool counts), with
+ * differing surfaces expanding their "only in X" items as a word-safe grid.
+ * In-sync / empty surfaces stay on a single line. A legend + the demoted Claude
+ * extras card close it out.
  */
 export function renderOverview(o: Overview): string {
   const out: string[] = [];
+  const width = contentWidth();
 
   // --- header card ---
   const inSync = o.surfaces.filter((s) => s.inSync).length;
@@ -357,50 +394,43 @@ export function renderOverview(o: Overview): string {
   out.push(card(headerBody, { title: "agent-config-sync" }));
   out.push("");
 
-  // --- comparison table ---
-  const labelW =
-    Math.max("Surface".length, ...o.surfaces.map((s) => s.label.length)) + 3;
-  const colW = Math.max(13, ...o.tools.map((t) => t.length + 2));
-
-  out.push(
-    "  " +
-      pad(chalk.bold("Surface"), labelW) +
-      o.tools.map((t) => pad(chalk.bold(t), colW)).join("") +
-      chalk.bold("Status"),
-  );
-  out.push("  " + rule(labelW + colW * o.tools.length + 10));
+  // --- per-surface cards ---
+  const isCollection = (k: SurfaceKey): k is CollectionKey =>
+    (COLLECTION_KEYS as readonly SurfaceKey[]).includes(k);
 
   for (const s of o.surfaces) {
-    const b = badge(surfaceKind(s));
-    const cells = o.tools
-      .map((tool) =>
-        pad(cellText(s.perTool.find((c) => c.tool === tool)!, s), colW),
-      )
-      .join("");
-    out.push("  " + pad(`${b.dot} ${s.label}`, labelW) + cells + b.flag);
+    const kind = surfaceKind(s);
+    let head = `  ${KIND_MARKER[kind]} ${chalk.bold(s.label)}`;
+    if (isCollection(s.key)) head += `   ${countsLine(s, o.tools)}`;
+    if (kind !== "differs") head += `   ${chalk.dim(KIND_WORD[kind])}`;
+    out.push(head);
 
     if (!s.inSync) {
       for (const tool of o.tools) {
         const extras = s.onlyIn[tool];
         if (!extras?.length) continue;
-        const { shown, more } = truncateList(extras, 4);
-        const list =
-          chalk.yellow(shown.join(", ")) +
-          (more ? chalk.dim(` +${more} more`) : "");
-        out.push(
-          chalk.dim(
-            `     ${glyph.branch} only ${tool} has${extras.length > 1 ? ` (${extras.length})` : ""}: `,
-          ) + list,
-        );
+        const capped = extras.slice(0, MAX_ITEMS);
+        const more = extras.length - capped.length;
+        const label =
+          `only in ${tool}` + (extras.length > 1 ? ` (${extras.length})` : "");
+        const inline = capped.join(", ");
+        if (more === 0 && 5 + label.length + 2 + inline.length <= width) {
+          out.push(`     ${chalk.dim(`${label}: `)}${chalk.yellow(inline)}`);
+        } else {
+          out.push(`     ${chalk.dim(label)}`);
+          for (const row of itemGrid(capped, 7, width)) out.push(row);
+          if (more > 0) out.push(`       ${chalk.dim(`+${more} more`)}`);
+        }
       }
+      out.push(""); // breathing room after an expanded block
     }
   }
 
   // --- legend ---
-  out.push("");
+  if (out[out.length - 1] !== "") out.push("");
   out.push(
     chalk.dim(
-      `  ${glyph.ok} synced   ${glyph.diff} differs   ${glyph.empty} empty   ${glyph.na} n/a   ·   number = items present`,
+      `  ${glyph.ok} synced   ${glyph.diff} differs   ${glyph.empty} empty   ${glyph.na} n/a`,
     ),
   );
 
