@@ -1,6 +1,7 @@
 {
   "name": "acs",
   "version": "1.1.0",
+  "private": true,
   "description": "Sync MCP servers, Skills, Agents & Commands across Claude Code, Cursor, OpenCode, Codex. One config, all tools.",
   "type": "module",
   "repository": {
@@ -46,9 +47,6 @@
   "author": {
     "name": "B0llerwagen",
     "url": "https://github.com/B0llerwagen"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "bin": {
     "acs": "./dist/index.js"

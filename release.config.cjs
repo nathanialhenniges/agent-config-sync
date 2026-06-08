@@ -10,7 +10,9 @@ module.exports = {
     ["@semantic-release/commit-analyzer", { preset: "conventionalcommits" }],
     ["@semantic-release/release-notes-generator", { preset: "conventionalcommits" }],
     ["@semantic-release/changelog", { changelogFile }],
-    ["@semantic-release/npm", { pkgRoot, npmPublish: true }],
+    // npmPublish:false — version is still bumped in package.json, but the
+    // package is NOT published to the npm registry (CLI is distributed via the repo).
+    ["@semantic-release/npm", { pkgRoot, npmPublish: false }],
     [
       "@semantic-release/git",
       {
