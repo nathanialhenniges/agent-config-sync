@@ -1,3 +1,7 @@
+## 1.1.0 (2026-06-08)
+
+* feat: add brand logo and wire it through README, favicon, and PWA icons ([2667cec](https://github.com/B0llerwagen/agent-config-sync/commit/2667cec))
+
 ## 1.0.0 (2026-06-08)
 
 * chore: import base sources (MIT-licensed) ([2bbb95b](https://github.com/B0llerwagen/agent-config-sync/commit/2bbb95b))
