@@ -81,7 +81,7 @@ REQUIRED_FILES=(
   "LICENSE"
   "CONTRIBUTING.md"
   "website/src/lib/site-info.ts"
-  "website/public/icon.svg"
+  "website/public/icon.png"
   ".github/workflows/ci.yml"
   ".github/workflows/deploy-website.yml"
 )

@@ -11,7 +11,7 @@ export default function NotFound() {
           content="The page you're looking for doesn't exist. Return to acs documentation."
         />
         <meta name="robots" content="noindex" />
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/icon-192.png" type="image/png" />
         <style
           dangerouslySetInnerHTML={{
             __html: `

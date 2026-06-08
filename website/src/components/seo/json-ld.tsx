@@ -28,7 +28,7 @@ export function JsonLd({
     url: `https://github.com/${githubConfig.username}`,
     logo: {
       "@type": "ImageObject",
-      url: `${baseUrl}/icon.svg`,
+      url: `${baseUrl}/icon.png`,
     },
   };
 

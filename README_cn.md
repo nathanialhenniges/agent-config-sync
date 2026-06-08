@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="website/public/icon.svg" width="120" height="120" />
+<img src="website/public/icon.png" width="120" height="120" />
 
 # acs
 
