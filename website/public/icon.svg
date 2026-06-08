@@ -1,6 +1,6 @@
 <svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="vibeGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+    <linearGradient id="logoGradient" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#6366f1" /> <!-- Indigo 500 -->
       <stop offset="50%" stop-color="#a855f7" /> <!-- Purple 500 -->
       <stop offset="100%" stop-color="#ec4899" /> <!-- Pink 500 -->
@@ -10,7 +10,7 @@
   <!-- Left Arm: Solid Source -->
   <path
     d="M 56 56 L 128 216"
-    stroke="url(#vibeGradient)"
+    stroke="url(#logoGradient)"
     stroke-width="32"
     stroke-linecap="round"
     stroke-linejoin="round"
@@ -20,7 +20,7 @@
   <!-- Segment 1: Base -->
   <path
     d="M 128 216 L 146 176"
-    stroke="url(#vibeGradient)"
+    stroke="url(#logoGradient)"
     stroke-width="32"
     stroke-linecap="round"
     stroke-linejoin="round"
@@ -29,7 +29,7 @@
   <!-- Segment 2: Mid -->
   <path
     d="M 155 156 L 173 116"
-    stroke="url(#vibeGradient)"
+    stroke="url(#logoGradient)"
     stroke-width="32"
     stroke-linecap="round"
     stroke-linejoin="round"
@@ -38,7 +38,7 @@
   <!-- Segment 3: Tip -->
   <path
     d="M 182 96 L 200 56"
-    stroke="url(#vibeGradient)"
+    stroke="url(#logoGradient)"
     stroke-width="32"
     stroke-linecap="round"
     stroke-linejoin="round"

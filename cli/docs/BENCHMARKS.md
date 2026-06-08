@@ -1,6 +1,6 @@
-# vsync Performance Benchmarks
+# acs Performance Benchmarks
 
-This document contains performance measurement results for vsync optimization features.
+This document contains performance measurement results for acs optimization features.
 
 ## Methodology
 
@@ -113,7 +113,7 @@ Based on the parallel sync results, expected performance for different configura
 
 - Tracks file metadata (mtime, size)
 - Skips unchanged files on subsequent syncs
-- Persists cache to `.vsync/cache/file-cache.json`
+- Persists cache to `.acs/cache/file-cache.json`
 
 **Benefits**:
 
@@ -195,7 +195,7 @@ Potential areas for further improvement:
 
 ## Conclusion
 
-vsync achieves **21.6% performance improvement** through parallel sync optimization. Combined with symlink support and incremental reading, the tool provides excellent performance for projects of all sizes.
+acs achieves **21.6% performance improvement** through parallel sync optimization. Combined with symlink support and incremental reading, the tool provides excellent performance for projects of all sizes.
 
 For maximum performance:
 

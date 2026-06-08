@@ -1,15 +1,15 @@
 ---
 title: 常见问题
-description: 关于 vsync 的常见问题。获取有关选择源工具、配置覆盖、monorepo 支持、环境变量、迁移、故障排除和性能的答案。
+description: 关于 acs 的常见问题。获取有关选择源工具、配置覆盖、monorepo 支持、环境变量、迁移、故障排除和性能的答案。
 ---
 
-import { FaqSchema, vsyncFaqsZh } from '~/components/seo/faq-schema'
+import { FaqSchema, acsFaqsZh } from '~/components/seo/faq-schema'
 
-<FaqSchema faqs={vsyncFaqsZh} />
+<FaqSchema faqs={acsFaqsZh} />
 
 # 常见问题
 
-关于使用 vsync 的常见问题和解答。
+关于使用 acs 的常见问题和解答。
 
 ## 一般问题
 
@@ -27,7 +27,7 @@ import { FaqSchema, vsyncFaqsZh } from '~/components/seo/faq-schema'
 - 哪个工具目前有最完整的设置
 - 团队偏好和工作流程
 
-### vsync 会覆盖我现有的配置吗？
+### acs 会覆盖我现有的配置吗？
 
 默认情况下，**Safe 模式**只创建和更新——从不删除。您的目标工具中的现有配置将更新以匹配源，但除非使用 `--prune` 模式，否则不会删除任何内容。
 
@@ -35,7 +35,7 @@ import { FaqSchema, vsyncFaqsZh } from '~/components/seo/faq-schema'
 
 ### 如果我直接在目标工具中编辑配置会怎样？
 
-目标工具中的更改将在下次同步时**被覆盖**。vsync 使用单向同步模型：
+目标工具中的更改将在下次同步时**被覆盖**。acs 使用单向同步模型：
 
 ```
 Source（您的编辑） → Targets（自动更新）
@@ -48,7 +48,7 @@ Source（您的编辑） → Targets（自动更新）
 只需重新运行 init 命令：
 
 ```bash
-vsync init
+acs init
 # 选择不同的源工具
 ```
 
@@ -56,20 +56,20 @@ vsync init
 
 ### 它支持 monorepos 吗？
 
-**是的！**每个项目可以有自己的 `.vsync.json`。用户级配置（`~/.vsync.json`）在所有项目中全局工作。
+**是的！**每个项目可以有自己的 `.acs.json`。用户级配置（`~/.acs.json`）在所有项目中全局工作。
 
 示例结构：
 ```
 monorepo/
 ├── packages/
 │   ├── frontend/
-│   │   └── .vsync.json  # 前端特定配置
+│   │   └── .acs.json  # 前端特定配置
 │   └── backend/
-│       └── .vsync.json  # 后端特定配置
-└── .vsync.json          # Monorepo 根配置
+│       └── .acs.json  # 后端特定配置
+└── .acs.json          # Monorepo 根配置
 ```
 
-### 将 `.vsync.json` 提交到 git 安全吗？
+### 将 `.acs.json` 提交到 git 安全吗？
 
 **是的！**配置文件包含：
 - 工具名称
@@ -80,10 +80,10 @@ monorepo/
 
 ### 我可以双向同步吗？
 
-不，vsync 是**单向的**（源 → 目标）。这是故意的，以维护清晰的配置源。
+不，acs 是**单向的**（源 → 目标）。这是故意的，以维护清晰的配置源。
 
 要切换方向：
-1. 运行 `vsync init`
+1. 运行 `acs init`
 2. 选择不同的源工具
 3. 同步以更新目标
 
@@ -93,12 +93,12 @@ monorepo/
 
 ### Project 层级和 User 层级有什么区别？
 
-**Project 层级** (`.vsync.json`)：
+**Project 层级** (`.acs.json`)：
 - 通过 git 共享的团队配置
 - 项目特定的 Skills 和集成
 - 范围限定到一个项目目录
 
-**User 层级** (`~/.vsync.json`)：
+**User 层级** (`~/.acs.json`)：
 - 个人全局配置
 - 在所有项目中工作
 - 不与团队共享
@@ -110,10 +110,10 @@ monorepo/
 
 ```bash
 # 同步项目配置
-vsync sync
+acs sync
 
 # 同步用户配置
-vsync sync --user
+acs sync --user
 ```
 
 项目配置不会覆盖用户配置——它们是独立的层级。
@@ -154,20 +154,20 @@ vsync sync --user
 使用 `plan` 命令查看详细预览：
 
 ```bash
-vsync plan
+acs plan
 ```
 
 或使用 `--dry-run` 与 sync：
 
 ```bash
-vsync sync --dry-run
+acs sync --dry-run
 ```
 
 两者都会准确显示将被创建、更新、删除或跳过的内容。
 
 ### 我可以在应用更改之前查看吗？
 
-是的！默认情况下，`vsync sync` 会显示计划并请求确认：
+是的！默认情况下，`acs sync` 会显示计划并请求确认：
 
 ```
 📋 同步计划 (Safe 模式)
@@ -196,11 +196,11 @@ cursor:
 | OpenCode | `{env:VAR}` | `{env:API_KEY}` |
 | Codex | 无插值 | 仅直接值 |
 
-vsync 自动在这些格式之间转换。
+acs 自动在这些格式之间转换。
 
-### vsync 会暴露我的密钥吗？
+### acs 会暴露我的密钥吗？
 
-**不会！** vsync：
+**不会！** acs：
 - 从不展开环境变量
 - 原样保留变量引用
 - 仅在格式之间转换语法
@@ -267,7 +267,7 @@ my-skill/
 
 ### 我可以同步 Cursor Rules 吗？
 
-Cursor Rules（`.cursorrules` 文件）目前**不支持**。vsync 专注于：
+Cursor Rules（`.cursorrules` 文件）目前**不支持**。acs 专注于：
 - Skills
 - MCP 服务器
 - Agents
@@ -281,10 +281,10 @@ Cursor Rules（`.cursorrules` 文件）目前**不支持**。vsync 专注于：
 
 ### "找不到配置文件" 错误
 
-**解决方案**：运行 `vsync init` 创建配置。
+**解决方案**：运行 `acs init` 创建配置。
 
 ```bash
-vsync init
+acs init
 ```
 
 ### "权限被拒绝" 错误
@@ -306,7 +306,7 @@ vsync init
 
 ```bash
 mkdir -p ~/.cursor
-vsync init
+acs init
 ```
 
 ### 同步挂起或超时
@@ -346,8 +346,8 @@ cat .codex/config.toml
 ### 如何从手动配置管理迁移？
 
 1. 选择您最完整的工具作为源
-2. 运行 `vsync init` 并选择该工具
-3. 运行 `vsync sync` 填充目标
+2. 运行 `acs init` 并选择该工具
+3. 运行 `acs sync` 填充目标
 4. 验证目标工具中的配置
 5. 今后开始只在源工具中编辑
 
@@ -357,25 +357,25 @@ cat .codex/config.toml
 
 ```bash
 cd new-project
-vsync import ../old-project
+acs import ../old-project
 ```
 
 这会将配置从旧项目复制到您的源工具，然后您可以同步到目标。
 
 ### 从其他同步工具迁移呢？
 
-vsync 不直接从其他同步工具导入，但您可以：
+acs 不直接从其他同步工具导入，但您可以：
 
 1. 手动将配置复制到支持的工具之一
 2. 使用该工具作为源
-3. 初始化 vsync
+3. 初始化 acs
 4. 同步到其他工具
 
 ---
 
 ## 性能问题
 
-### vsync 有多快？
+### acs 有多快？
 
 典型同步时间：
 - 首次同步：1-3 秒（复制文件）
@@ -388,9 +388,9 @@ vsync 不直接从其他同步工具导入，但您可以：
 - 磁盘速度
 - 目标工具数量
 
-### vsync 缓存什么吗？
+### acs 缓存什么吗？
 
-是的！manifest（`.vsync-cache/manifest.json`）充当缓存：
+是的！manifest（`.acs-cache/manifest.json`）充当缓存：
 - 存储所有项的 SHA256 哈希值
 - 启用快速变更检测
 - 允许增量同步
@@ -398,7 +398,7 @@ vsync 不直接从其他同步工具导入，但您可以：
 ### 我如何加快同步？
 
 1. **启用符号链接**：`"use_symlinks_for_skills": true`
-2. **提交 manifest**：在 git 中包含 `.vsync-cache/`
+2. **提交 manifest**：在 git 中包含 `.acs-cache/`
 3. **使用选择性同步**：只同步您需要的
 4. **使用 --yes 标志**：跳过确认提示
 
@@ -406,6 +406,6 @@ vsync 不直接从其他同步工具导入，但您可以：
 
 ## 还有问题？
 
-- **GitHub Issues**：[提问](https://github.com/nicepkg/vsync/issues/new)
+- **GitHub Issues**：[提问](https://github.com/B0llerwagen/agent-config-sync/issues/new)
 - **文档**：浏览其他文档部分
-- **CLI 帮助**：运行 `vsync --help`
+- **CLI 帮助**：运行 `acs --help`

@@ -36,9 +36,6 @@ PLACEHOLDER_PATTERNS=(
   "\[author-website\]"
   "\[support-email\]"
   "\[twitter-handle\]"
-  "\[bilibili-uid\]"
-  "\[douyin-uid\]"
-  "\[douyin-nickname\]"
 )
 
 # Files to check (exclude example files, templates, and AI instruction files)

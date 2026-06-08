@@ -1,41 +1,21 @@
 // ============================================================================
-// AI VIBE CODING STARTER - SITE CONFIGURATION
+// SITE CONFIGURATION
 // ============================================================================
-// Replace the following placeholders with your actual values:
-//
-// REQUIRED:
-// - [project-name]: Display name, can include spaces (e.g., "My Awesome Project")
-// - [repo-name]: Repository name, no spaces allowed (e.g., "my-awesome-project")
-// - [project-slogan]: Your project slogan (e.g., "Build faster with AI")
-// - [project-domain]: Your domain name without https:// (e.g., "myproject.com")
-// - [github-username]: Your GitHub username (e.g., "nicepkg")
-//
-// OPTIONAL (set to empty string "" to hide):
-// - [support-email]: Your support email (e.g., "support@example.com")
-// - [author-name]: Your display name (e.g., "John Doe")
-// - [author-website]: Your personal website with https:// (e.g., "https://johndoe.com")
-// - [twitter-handle]: Your Twitter/X handle without @ (e.g., "johndoe")
-// - [bilibili-uid]: Your Bilibili UID (e.g., "12345678")
-// - [douyin-uid]: Your Douyin UID (e.g., "MS4wLjABAAAAxxxxxx")
-// - [douyin-nickname]: Your Douyin nickname (e.g., "小明")
-//
-// THEME COLORS:
-// Primary and secondary colors are defined in: website/src/styles/globals.css
-// Look for --primary and --secondary CSS variables in :root and .dark sections
-// Use oklch() format, e.g.: oklch(0.6 0.2 260) for purple
-// Recommended: Use https://oklch.com to pick colors
+// NOTE: `siteConfig.url` is a placeholder (acs.example.com). Set it to your
+// real deployed domain before publishing — it is used for SEO, sitemaps, and
+// social card URLs. Optional social links are hidden by setting href to "".
 // ============================================================================
 
 // ---------- Basic Site Config ----------
 export const siteConfig = {
-  name: "vsync",
+  name: "acs",
   description:
     "One config. Many AI tools. Zero pain. Sync Skills, MCP servers, Agents & Commands across Claude Code, Cursor, OpenCode, and Codex with a single command.",
   shortDescription: "One config. Many AI tools. Zero pain.",
-  url: "https://vsync.xiaominglab.com",
+  url: "https://acs.example.com",
   locale: "en_US",
   keywords: [
-    "vsync",
+    "acs",
     "AI coding tools",
     "Claude Code",
     "Cursor",
@@ -51,13 +31,13 @@ export const siteConfig = {
     "configuration management",
   ],
   ogImage: "/og-image.png",
-  twitterHandle: "@jinmingyang666",
+  twitterHandle: "",
 };
 
 // ---------- GitHub Config ----------
 export const githubConfig = {
-  username: "nicepkg",
-  repo: "vsync",
+  username: "B0llerwagen",
+  repo: "agent-config-sync",
   get url() {
     return `https://github.com/${this.username}/${this.repo}`;
   },
@@ -71,9 +51,9 @@ export const githubConfig = {
 
 // ---------- Author Config ----------
 export const authorConfig = {
-  name: "Jinming Yang",
-  website: "https://github.com/2214962083",
-  email: "2214962083@qq.com",
+  name: "B0llerwagen",
+  website: "https://github.com/B0llerwagen",
+  email: "",
   github: `https://github.com/${githubConfig.username}`,
 };
 
@@ -84,18 +64,9 @@ export const socialLinksConfig = {
     label: "GitHub",
     href: `https://github.com/${githubConfig.username}`,
   },
-  bilibili: {
-    label: "Bilibili",
-    href: "https://space.bilibili.com/83540912",
-  },
-  douyin: {
-    label: "Douyin",
-    href: "https://www.douyin.com/user/79841360454",
-    handle: "葬爱非主流小明",
-  },
   twitter: {
     label: "X (Twitter)",
-    href: "https://x.com/jinmingyang666",
+    href: "",
   },
 };
 
@@ -107,7 +78,7 @@ export const footerConfig = {
   },
   links: [
     {
-      label: "Jinming Yang",
+      label: "B0llerwagen",
       href: authorConfig.website,
     },
     {

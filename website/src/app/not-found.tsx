@@ -8,7 +8,7 @@ export default function NotFound() {
         <title>404 - Page Not Found | {siteConfig.name}</title>
         <meta
           name="description"
-          content="The page you're looking for doesn't exist. Return to vsync documentation."
+          content="The page you're looking for doesn't exist. Return to acs documentation."
         />
         <meta name="robots" content="noindex" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />

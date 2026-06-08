@@ -1,5 +1,5 @@
 /**
- * Custom error types for vsync
+ * Custom error types for acs
  *
  * Error Handling Strategy:
  * - WARNING: Log and continue (e.g., invalid config entry)
@@ -21,7 +21,7 @@ export enum ErrorSeverity {
 }
 
 /**
- * Base error class for vsync
+ * Base error class for acs
  * Provides consistent error handling with severity classification
  */
 export class SyncError extends Error {

@@ -15,7 +15,7 @@
     </linearGradient>
 
     <!-- Logo gradient (original) -->
-    <linearGradient id="vibeGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+    <linearGradient id="logoGradient" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#6366f1"/>
       <stop offset="50%" stop-color="#a855f7"/>
       <stop offset="100%" stop-color="#ec4899"/>
@@ -56,17 +56,17 @@
   <!-- Logo (centered, scaled up) -->
   <g transform="translate(480, 120) scale(0.7)" filter="url(#glow)">
     <!-- Left Arm -->
-    <path d="M 56 56 L 128 216" stroke="url(#vibeGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 56 56 L 128 216" stroke="url(#logoGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
     <!-- Right Arm Segment 1 -->
-    <path d="M 128 216 L 146 176" stroke="url(#vibeGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 128 216 L 146 176" stroke="url(#logoGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
     <!-- Right Arm Segment 2 -->
-    <path d="M 155 156 L 173 116" stroke="url(#vibeGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 155 156 L 173 116" stroke="url(#logoGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
     <!-- Right Arm Segment 3 -->
-    <path d="M 182 96 L 200 56" stroke="url(#vibeGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 182 96 L 200 56" stroke="url(#logoGradient)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
-  <!-- Title: vsync -->
-  <text x="600" y="380" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="700" fill="white">vsync</text>
+  <!-- Title: acs -->
+  <text x="600" y="380" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="700" fill="white">acs</text>
 
   <!-- Tagline -->
   <text x="600" y="440" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="28" font-weight="400" fill="rgba(255,255,255,0.8)">One config. Many AI tools. Zero pain.</text>
@@ -94,5 +94,5 @@
   <rect x="400" y="570" width="400" height="3" rx="1.5" fill="url(#themeGradient)" opacity="0.6"/>
 
   <!-- Domain -->
-  <text x="600" y="605" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="400" fill="rgba(255,255,255,0.4)">vsync.xiaominglab.com</text>
+  <text x="600" y="605" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="400" fill="rgba(255,255,255,0.4)">acs.example.com</text>
 </svg>

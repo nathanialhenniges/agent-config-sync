@@ -1,5 +1,5 @@
 /**
- * vsync list command
+ * acs list command
  * List all synced items (skills or MCP servers)
  */
 

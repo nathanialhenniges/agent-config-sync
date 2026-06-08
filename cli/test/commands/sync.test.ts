@@ -11,7 +11,7 @@ import {
   syncCommand,
   updateManifestAfterSync,
 } from "@src/commands/sync.js";
-import type { VSyncConfig, ToolName } from "@src/types/config.js";
+import type { AcsConfig, ToolName } from "@src/types/config.js";
 import { ensureConfig } from "@src/utils/config-initializer.js";
 
 // Cross-platform test paths
@@ -51,7 +51,7 @@ vi.mock("@src/utils/config-initializer.js", async () => {
 });
 
 describe("Sync Command", () => {
-  const sampleConfig: VSyncConfig = {
+  const sampleConfig: AcsConfig = {
     version: "1.0.0",
     level: "project",
     source_tool: "claude-code",
@@ -66,12 +66,12 @@ describe("Sync Command", () => {
     const mockFsConfig: FileSystem.DirectoryItems = {
       [TEST_HOME]: {
         // Add user-level config with language to avoid prompts
-        ".vsync.json": JSON.stringify({
+        ".acs.json": JSON.stringify({
           version: "1.0.0",
           level: "user",
           language: "en",
         }),
-        ".vsync": {
+        ".acs": {
           cache: {
             [PROJECT_HASH]: {
               "manifest.json": JSON.stringify({
@@ -84,7 +84,7 @@ describe("Sync Command", () => {
         },
       },
       [TEST_PROJECT]: {
-        ".vsync.json": JSON.stringify(sampleConfig),
+        ".acs.json": JSON.stringify(sampleConfig),
         ".claude": {
           skills: {
             "test-skill": {
@@ -298,7 +298,7 @@ describe("Sync Command", () => {
 
       const manifestPath = join(
         TEST_HOME,
-        ".vsync",
+        ".acs",
         "cache",
         PROJECT_HASH,
         "manifest.json",
@@ -312,7 +312,7 @@ describe("Sync Command", () => {
 
   describe("Error Handling", () => {
     it("should handle missing source directory gracefully", async () => {
-      const invalidConfig: VSyncConfig = {
+      const invalidConfig: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -325,7 +325,7 @@ describe("Sync Command", () => {
 
       mockFs({
         "/invalid": {
-          ".vsync.json": JSON.stringify(invalidConfig),
+          ".acs.json": JSON.stringify(invalidConfig),
           // No .claude directory - adapters should return empty arrays
         },
       });
@@ -345,12 +345,12 @@ describe("Sync Command", () => {
       const mockFsConfig: FileSystem.DirectoryItems = {
         [TEST_HOME]: {
           // Add user-level config with language to avoid prompts
-          ".vsync.json": JSON.stringify({
+          ".acs.json": JSON.stringify({
             version: "1.0.0",
             level: "user",
             language: "en",
           }),
-          ".vsync": {
+          ".acs": {
             cache: {
               [PROJECT_HASH]: {
                 "manifest.json": "{ invalid json",
@@ -359,7 +359,7 @@ describe("Sync Command", () => {
           },
         },
         [TEST_PROJECT]: {
-          ".vsync.json": JSON.stringify(sampleConfig),
+          ".acs.json": JSON.stringify(sampleConfig),
           ".claude": {
             skills: {},
           },

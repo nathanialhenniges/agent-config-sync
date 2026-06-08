@@ -1,7 +1,7 @@
 /**
- * Manifest type definitions for vsync
+ * Manifest type definitions for acs
  * Tracks sync status and hashes for all items
- * Stored in ~/.vsync/cache/<project-hash>/manifest.json
+ * Stored in ~/.acs/cache/<project-hash>/manifest.json
  */
 
 import type { ToolName } from "./config.js";

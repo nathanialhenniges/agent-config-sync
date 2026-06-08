@@ -3,7 +3,7 @@
  * (per-direction board → pick surfaces → pick items → preview → apply) or
  * (converge everything).
  *
- * Bare `vsync` (and `vsync --user`) launch this. It reads via surface-status /
+ * Bare `acs` (and `acs --user`) launch this. It reads via surface-status /
  * overview / preview and writes via the sync-runner (which handles backups and
  * rollback) — this module only orchestrates the prompts.
  *

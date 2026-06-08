@@ -1,9 +1,9 @@
 {
-  "name": "agent-config-sync",
+  "name": "acs-monorepo",
   "version": "1.0.1",
   "private": true,
   "type": "module",
-  "description": "Sync skills, MCP, instructions & settings across Codex and Claude Code. Fork of nicepkg/vsync.",
+  "description": "Sync skills, MCP, instructions & settings across Codex and Claude Code.",
   "repository": {
     "type": "git",
     "url": "https://github.com/B0llerwagen/agent-config-sync.git"
@@ -14,14 +14,14 @@
     "build:website": "pnpm --filter website build",
     "start:website": "pnpm --filter website start",
     "start:static-website": "pnpm --filter website start:static",
-    "dev:cli": "pnpm --filter @nicepkg/vsync dev",
-    "build:cli": "pnpm --filter @nicepkg/vsync build",
+    "dev:cli": "pnpm --filter acs dev",
+    "build:cli": "pnpm --filter acs build",
     "test": "pnpm -r run test",
     "test:coverage": "pnpm -r run test:coverage",
     "lint": "pnpm -r run lint",
     "lint:fix": "pnpm -r run lint:fix",
     "typecheck": "pnpm -r run typecheck",
-    "clean": "rm -rf node_modules vsync/node_modules website/node_modules website/.next",
+    "clean": "rm -rf node_modules cli/node_modules website/node_modules website/.next",
     "release": "semantic-release"
   },
   "engines": {

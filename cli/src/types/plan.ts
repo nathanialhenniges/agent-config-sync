@@ -1,5 +1,5 @@
 /**
- * Sync plan type definitions for vsync
+ * Sync plan type definitions for acs
  * Defines the structure of diff results and sync plans
  */
 

@@ -60,7 +60,7 @@ Common scopes in this project:
 - `website` - website folder changes
 - `docs` - documentation only changes
 - `deps` - Dependencies
-- `cli` - cli folder vsync package changes
+- `cli` - cli folder acs package changes
 
 ### Examples
 

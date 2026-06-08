@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug to help us improve vsync
+about: Report a bug to help us improve acs
 title: "[Bug] "
 labels: bug
 assignees: ""
@@ -12,8 +12,8 @@ A clear and concise description of what the bug is.
 
 ## Steps to Reproduce
 
-1. Run command: `vsync ...`
-2. Configuration: `.vsync.json` settings
+1. Run command: `acs ...`
+2. Configuration: `.acs.json` settings
 3. See error
 
 ## Expected Behavior
@@ -27,7 +27,7 @@ What actually happened?
 ## Environment
 
 - OS: [e.g., macOS 14.0, Windows 11, Ubuntu 22.04]
-- vsync Version: [e.g., 1.0.0]
+- acs Version: [e.g., 1.0.0]
 - Source Tool: [e.g., Claude Code]
 - Target Tools: [e.g., Cursor, OpenCode]
 - Node.js Version: [e.g., 20.0.0]
@@ -35,7 +35,7 @@ What actually happened?
 ## Configuration
 
 ```json
-// Your .vsync.json (remove sensitive info)
+// Your .acs.json (remove sensitive info)
 {
   "source_tool": "...",
   "target_tools": [...]

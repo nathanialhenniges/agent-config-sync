@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea for vsync
+about: Suggest an idea for acs
 title: "[Feature] "
 labels: enhancement
 assignees: ""

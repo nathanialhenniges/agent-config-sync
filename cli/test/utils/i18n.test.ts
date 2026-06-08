@@ -97,7 +97,7 @@ describe("i18n Utilities", () => {
 
     it("should translate nested key", () => {
       const translation = t("commands.init.welcome");
-      expect(translation).toBe("🎯 vsync initialization");
+      expect(translation).toBe("🎯 acs initialization");
     });
 
     it("should interpolate single parameter", () => {

@@ -31,10 +31,10 @@ describe("Error Formatter", () => {
     it("should include suggestion when provided", () => {
       const error = new Error("Config invalid");
       const formatted = formatError(error, {
-        suggestion: "Run 'vsync init' first",
+        suggestion: "Run 'acs init' first",
       });
 
-      expect(formatted).toContain("Run 'vsync init' first");
+      expect(formatted).toContain("Run 'acs init' first");
     });
 
     it("should format non-Error objects", () => {
@@ -47,20 +47,20 @@ describe("Error Formatter", () => {
   describe("createConfigError", () => {
     it("should create config not found error", () => {
       const error = createConfigError("notFound", {
-        filePath: ".vsync.json",
+        filePath: ".acs.json",
       });
 
-      expect(error.message).toContain(".vsync.json");
+      expect(error.message).toContain(".acs.json");
       expect(error.message).toContain("not found");
       expect(error.category).toBe(ErrorCategory.CONFIG);
     });
 
     it("should suggest running init for missing config", () => {
       const error = createConfigError("notFound", {
-        filePath: ".vsync.json",
+        filePath: ".acs.json",
       });
 
-      expect(error.suggestion).toContain("vsync init");
+      expect(error.suggestion).toContain("acs init");
     });
 
     it("should create invalid config error", () => {
@@ -185,7 +185,7 @@ describe("Error Formatter", () => {
   describe("FormattedError properties", () => {
     it("should have category property", () => {
       const error = createConfigError("notFound", {
-        filePath: ".vsync.json",
+        filePath: ".acs.json",
       });
 
       expect(error.category).toBe(ErrorCategory.CONFIG);
@@ -193,7 +193,7 @@ describe("Error Formatter", () => {
 
     it("should have suggestion property", () => {
       const error = createConfigError("notFound", {
-        filePath: ".vsync.json",
+        filePath: ".acs.json",
       });
 
       expect(error.suggestion).toBeTruthy();

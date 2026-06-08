@@ -22,11 +22,11 @@ jobs:
       max-parallel: 1
       matrix:
         package:
-          - name: "@nicepkg/vsync"
+          - name: "acs"
             dir: "cli"
             copyReadme: "true"
           # add new packages here
-          # - name: "@nicepkg/vsync-core"
+          # - name: "acs-core"
           #   dir: "core"
           #   copyReadme: "false"
     steps:

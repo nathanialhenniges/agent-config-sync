@@ -1,15 +1,15 @@
 ---
 title: FAQ
-description: Frequently asked questions about vsync. Get answers on choosing source tools, config overwriting, monorepo support, environment variables, migration, troubleshooting, and performance.
+description: Frequently asked questions about acs. Get answers on choosing source tools, config overwriting, monorepo support, environment variables, migration, troubleshooting, and performance.
 ---
 
-import { FaqSchema, vsyncFaqsEn } from '~/components/seo/faq-schema'
+import { FaqSchema, acsFaqsEn } from '~/components/seo/faq-schema'
 
-<FaqSchema faqs={vsyncFaqsEn} />
+<FaqSchema faqs={acsFaqsEn} />
 
 # Frequently Asked Questions
 
-Common questions and answers about using vsync.
+Common questions and answers about using acs.
 
 ## General Questions
 
@@ -27,7 +27,7 @@ However, you can use any supported tool as your source. The choice depends on:
 - Which tool has the most complete setup currently
 - Team preferences and workflow
 
-### Will vsync overwrite my existing configs?
+### Will acs overwrite my existing configs?
 
 By default, **Safe Mode** only creates and updates—it never deletes. Your existing configs in target tools will be updated to match the source, but nothing is removed unless you use `--prune` mode.
 
@@ -35,7 +35,7 @@ By default, **Safe Mode** only creates and updates—it never deletes. Your exis
 
 ### What happens if I edit configs directly in target tools?
 
-Changes in target tools will be **overwritten** on the next sync. vsync uses a unidirectional sync model:
+Changes in target tools will be **overwritten** on the next sync. acs uses a unidirectional sync model:
 
 ```
 Source (Your edits) → Targets (Auto-updated)
@@ -48,7 +48,7 @@ Source (Your edits) → Targets (Auto-updated)
 Simply re-run the init command:
 
 ```bash
-vsync init
+acs init
 # Choose a different source tool
 ```
 
@@ -56,20 +56,20 @@ Then sync to update all targets with the new source.
 
 ### Does it work with monorepos?
 
-**Yes!** Each project can have its own `.vsync.json`. User-level configs (`~/.vsync.json`) work globally across all projects.
+**Yes!** Each project can have its own `.acs.json`. User-level configs (`~/.acs.json`) work globally across all projects.
 
 Example structure:
 ```
 monorepo/
 ├── packages/
 │   ├── frontend/
-│   │   └── .vsync.json  # Frontend-specific config
+│   │   └── .acs.json  # Frontend-specific config
 │   └── backend/
-│       └── .vsync.json  # Backend-specific config
-└── .vsync.json          # Monorepo root config
+│       └── .acs.json  # Backend-specific config
+└── .acs.json          # Monorepo root config
 ```
 
-### Is it safe to commit `.vsync.json` to git?
+### Is it safe to commit `.acs.json` to git?
 
 **Yes!** The config file contains:
 - Tool names
@@ -80,10 +80,10 @@ MCP configs with secrets should use environment variables like `${API_KEY}`, whi
 
 ### Can I sync in both directions?
 
-No, vsync is **unidirectional** (source → targets). This is intentional to maintain a clear source of truth.
+No, acs is **unidirectional** (source → targets). This is intentional to maintain a clear source of truth.
 
 To switch directions:
-1. Run `vsync init`
+1. Run `acs init`
 2. Choose a different source tool
 3. Sync to update targets
 
@@ -93,12 +93,12 @@ To switch directions:
 
 ### What's the difference between project-level and user-level?
 
-**Project-Level** (`.vsync.json`):
+**Project-Level** (`.acs.json`):
 - Team configs shared via git
 - Project-specific Skills and integrations
 - Scoped to one project directory
 
-**User-Level** (`~/.vsync.json`):
+**User-Level** (`~/.acs.json`):
 - Personal global configs
 - Works across all projects
 - Not shared with team
@@ -110,10 +110,10 @@ Yes! They operate independently:
 
 ```bash
 # Sync project configs
-vsync sync
+acs sync
 
 # Sync user configs
-vsync sync --user
+acs sync --user
 ```
 
 Project configs don't override user configs—they're separate layers.
@@ -154,20 +154,20 @@ Result: A, B, C  (D is deleted)
 Use the `plan` command to see a detailed preview:
 
 ```bash
-vsync plan
+acs plan
 ```
 
 Or use `--dry-run` with sync:
 
 ```bash
-vsync sync --dry-run
+acs sync --dry-run
 ```
 
 Both show exactly what will be created, updated, deleted, or skipped.
 
 ### Can I review changes before they're applied?
 
-Yes! By default, `vsync sync` shows a plan and asks for confirmation:
+Yes! By default, `acs sync` shows a plan and asks for confirmation:
 
 ```
 📋 Sync Plan (Safe Mode)
@@ -196,11 +196,11 @@ Each tool has its own variable interpolation syntax:
 | OpenCode | `{env:VAR}` | `{env:API_KEY}` |
 | Codex | No interpolation | Direct values only |
 
-vsync automatically converts between these formats.
+acs automatically converts between these formats.
 
-### Will vsync expose my secrets?
+### Will acs expose my secrets?
 
-**No!** vsync:
+**No!** acs:
 - Never expands environment variables
 - Preserves variable references as-is
 - Only converts syntax between formats
@@ -267,7 +267,7 @@ Both are synced similarly, but Agents have limited tool support.
 
 ### Can I sync Cursor Rules?
 
-Cursor Rules (`.cursorrules` files) are currently **not supported**. vsync focuses on:
+Cursor Rules (`.cursorrules` files) are currently **not supported**. acs focuses on:
 - Skills
 - MCP servers
 - Agents
@@ -281,10 +281,10 @@ Future versions may add Rules support based on demand.
 
 ### "Config file not found" Error
 
-**Solution**: Run `vsync init` to create configuration.
+**Solution**: Run `acs init` to create configuration.
 
 ```bash
-vsync init
+acs init
 ```
 
 ### "Permission denied" Errors
@@ -306,7 +306,7 @@ vsync init
 
 ```bash
 mkdir -p ~/.cursor
-vsync init
+acs init
 ```
 
 ### Sync Hangs or Times Out
@@ -346,8 +346,8 @@ cat .codex/config.toml
 ### How do I migrate from manual config management?
 
 1. Choose your most complete tool as source
-2. Run `vsync init` and select that tool
-3. Run `vsync sync` to populate targets
+2. Run `acs init` and select that tool
+3. Run `acs sync` to populate targets
 4. Verify configs in target tools
 5. Start editing only in source tool going forward
 
@@ -357,25 +357,25 @@ Yes, use the `import` command:
 
 ```bash
 cd new-project
-vsync import ../old-project
+acs import ../old-project
 ```
 
 This copies configs from the old project to your source tool, then you can sync to targets.
 
 ### What about migrating from other sync tools?
 
-vsync doesn't directly import from other sync tools, but you can:
+acs doesn't directly import from other sync tools, but you can:
 
 1. Manually copy configs to one of the supported tools
 2. Use that tool as source
-3. Initialize vsync
+3. Initialize acs
 4. Sync to other tools
 
 ---
 
 ## Performance Questions
 
-### How fast is vsync?
+### How fast is acs?
 
 Typical sync times:
 - First sync: 1-3 seconds (copying files)
@@ -388,9 +388,9 @@ Performance depends on:
 - Disk speed
 - Number of target tools
 
-### Does vsync cache anything?
+### Does acs cache anything?
 
-Yes! The manifest (`.vsync-cache/manifest.json`) acts as a cache:
+Yes! The manifest (`.acs-cache/manifest.json`) acts as a cache:
 - Stores SHA256 hashes of all items
 - Enables fast change detection
 - Allows incremental syncs
@@ -398,7 +398,7 @@ Yes! The manifest (`.vsync-cache/manifest.json`) acts as a cache:
 ### Can I speed up syncs?
 
 1. **Enable symlinks**: `"use_symlinks_for_skills": true`
-2. **Commit manifest**: Include `.vsync-cache/` in git
+2. **Commit manifest**: Include `.acs-cache/` in git
 3. **Use selective sync**: Only sync what you need
 4. **Use --yes flag**: Skip confirmation prompts
 
@@ -406,6 +406,6 @@ Yes! The manifest (`.vsync-cache/manifest.json`) acts as a cache:
 
 ## Still Have Questions?
 
-- **GitHub Issues**: [Ask a question](https://github.com/nicepkg/vsync/issues/new)
+- **GitHub Issues**: [Ask a question](https://github.com/B0llerwagen/agent-config-sync/issues/new)
 - **Documentation**: Browse other docs sections
-- **CLI Help**: Run `vsync --help`
+- **CLI Help**: Run `acs --help`

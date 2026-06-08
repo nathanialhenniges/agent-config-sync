@@ -391,7 +391,7 @@ export function renderOverview(o: Overview): string {
   const headerBody =
     `${chalk.dim("Comparing")}  ${o.tools.map((t) => chalk.cyan(t)).join(chalk.dim("  ·  "))}   ${chalk.dim(`(${o.level} scope)`)}\n` +
     verdict;
-  out.push(card(headerBody, { title: "agent-config-sync" }));
+  out.push(card(headerBody, { title: "acs" }));
   out.push("");
 
   // --- per-surface cards ---

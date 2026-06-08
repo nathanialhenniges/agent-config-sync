@@ -1,16 +1,16 @@
 ---
 title: CLI Commands
-description: Complete CLI reference for vsync. All 7 commands with options and examples - init, sync, plan, status, list, clean, import. Learn safe/prune modes, dry-run, and automation flags.
+description: Complete CLI reference for acs. All 7 commands with options and examples - init, sync, plan, status, list, clean, import. Learn safe/prune modes, dry-run, and automation flags.
 ---
 
 # CLI Commands
 
-Complete reference for all vsync commands with examples and options.
+Complete reference for all acs commands with examples and options.
 
 ## Command Overview
 
 ```bash
-vsync <command> [options]
+acs <command> [options]
 ```
 
 Available commands:
@@ -31,17 +31,17 @@ Global options:
 
 ## init
 
-Initialize vsync configuration for project or user level.
+Initialize acs configuration for project or user level.
 
 ### Usage
 
 ```bash
-vsync init [options]
+acs init [options]
 ```
 
 ### Options
 
-- `--user` - Create user-level config (~/.vsync.json)
+- `--user` - Create user-level config (~/.acs.json)
 
 ### Interactive Prompts
 
@@ -53,9 +53,9 @@ vsync init [options]
 ### Example
 
 ```bash
-$ vsync init
+$ acs init
 
-🚀 Welcome to vsync!
+🚀 Welcome to acs!
 
 ✔ Detecting existing tools...
 ✔ Detected: claude-code, cursor
@@ -77,14 +77,14 @@ $ vsync init
 ✔ Cache directory created
 ✔ Manifest initialized
 
-✅ Setup complete! Run vsync sync to start syncing
+✅ Setup complete! Run acs sync to start syncing
 ```
 
 ### What Gets Created
 
-- `.vsync.json` - Configuration file
-- `.vsync-cache/` - Cache directory
-- `.vsync-cache/manifest.json` - Sync tracking manifest
+- `.acs.json` - Configuration file
+- `.acs-cache/` - Cache directory
+- `.acs-cache/manifest.json` - Sync tracking manifest
 
 ---
 
@@ -95,7 +95,7 @@ Synchronize configurations from source to target tools.
 ### Usage
 
 ```bash
-vsync sync [options]
+acs sync [options]
 ```
 
 ### Options
@@ -112,7 +112,7 @@ vsync sync [options]
 Only creates and updates—never deletes.
 
 ```bash
-vsync sync
+acs sync
 ```
 
 **Output Example**:
@@ -144,7 +144,7 @@ cursor:
 Strict mirroring—deletes items not in source.
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 **Warning**: Items in targets but not in source will be deleted!
@@ -153,21 +153,21 @@ vsync sync --prune
 
 ```bash
 # Preview changes
-vsync sync --dry-run
+acs sync --dry-run
 
 # Sync with strict mirroring
-vsync sync --prune
+acs sync --prune
 
 # Sync user-level configs
-vsync sync --user
+acs sync --user
 
 # Skip confirmation (useful for automation)
-vsync sync -y
+acs sync -y
 ```
 
 ### First-Time Symlink Prompt
 
-On the first sync, vsync will ask about symlink usage for Skills:
+On the first sync, acs will ask about symlink usage for Skills:
 
 ```
 ? How would you like to sync Skills?
@@ -186,7 +186,7 @@ Preview the sync plan without executing any changes.
 ### Usage
 
 ```bash
-vsync plan [options]
+acs plan [options]
 ```
 
 ### Options
@@ -196,7 +196,7 @@ vsync plan [options]
 ### Example
 
 ```bash
-$ vsync plan
+$ acs plan
 
 📖 Reading source (claude-code)...
   ✓ Found 3 skills
@@ -222,7 +222,7 @@ cursor:
     • skill/api-conventions
       Reason: Hash unchanged
 
-Run `vsync sync` to apply this plan
+Run `acs sync` to apply this plan
 ```
 
 ---
@@ -234,7 +234,7 @@ Check the current sync status and configuration.
 ### Usage
 
 ```bash
-vsync status [options]
+acs status [options]
 ```
 
 ### Options
@@ -244,7 +244,7 @@ vsync status [options]
 ### Example
 
 ```bash
-$ vsync status
+$ acs status
 
 Configuration Status (Project)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -252,8 +252,8 @@ Configuration Status (Project)
 Source Tool:       claude-code
 Target Tools:      cursor, opencode
 Last Sync:         2026-01-24 10:30:00 (2 hours ago)
-Configuration:     .vsync.json
-Manifest:          .vsync-cache/manifest.json
+Configuration:     .acs.json
+Manifest:          .acs-cache/manifest.json
 
 Synced Items:
   Skills:          3 items
@@ -268,7 +268,7 @@ Health:
   ✓ All targets up-to-date
   ✓ No pending changes
 
-Run `vsync plan` to see sync plan
+Run `acs plan` to see sync plan
 ```
 
 ---
@@ -280,7 +280,7 @@ List all synced configurations from the source tool.
 ### Usage
 
 ```bash
-vsync list [type] [options]
+acs list [type] [options]
 ```
 
 ### Arguments
@@ -295,19 +295,19 @@ vsync list [type] [options]
 
 ```bash
 # List all configs
-vsync list
+acs list
 
 # List only skills
-vsync list skills
+acs list skills
 
 # List user-level MCP servers
-vsync list mcp --user
+acs list mcp --user
 ```
 
 ### Output Example
 
 ```bash
-$ vsync list skills
+$ acs list skills
 
 Skills (3 items) - Source: claude-code
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -330,7 +330,7 @@ Remove configurations from target tools (and optionally from source).
 ### Usage
 
 ```bash
-vsync clean [item] [options]
+acs clean [item] [options]
 ```
 
 ### Arguments
@@ -350,7 +350,7 @@ vsync clean [item] [options]
 Default behavior—source unchanged.
 
 ```bash
-vsync clean skill/old-skill
+acs clean skill/old-skill
 ```
 
 **Output**:
@@ -373,7 +373,7 @@ Source (claude-code) will NOT be affected.
 **Warning**: This is destructive and cannot be undone!
 
 ```bash
-vsync clean skill/old-skill --from-source
+acs clean skill/old-skill --from-source
 ```
 
 **Output**:
@@ -399,7 +399,7 @@ Will delete from:
 Run without arguments for interactive selection:
 
 ```bash
-$ vsync clean
+$ acs clean
 
 ? What type do you want to clean?
   ❯ Skills
@@ -427,7 +427,7 @@ Import configurations from another project.
 ### Usage
 
 ```bash
-vsync import <path> [options]
+acs import <path> [options]
 ```
 
 ### Arguments
@@ -441,7 +441,7 @@ vsync import <path> [options]
 ### Example
 
 ```bash
-$ vsync import ../other-project
+$ acs import ../other-project
 
 Scanning ../other-project...
 
@@ -494,40 +494,40 @@ Processing:
 vim ~/.claude/skills/my-skill/SKILL.md
 
 # 2. Sync to targets
-vsync sync
+acs sync
 ```
 
 ### Preview Before Applying
 
 ```bash
 # 1. Check what would change
-vsync plan
+acs plan
 
 # 2. If satisfied, apply
-vsync sync
+acs sync
 ```
 
 ### Clean Up Old Configs
 
 ```bash
 # Safe cleanup (targets only)
-vsync clean skill/old-skill
+acs clean skill/old-skill
 
 # Strict mirror mode
-vsync sync --prune
+acs sync --prune
 ```
 
 ### Import from Another Project
 
 ```bash
-vsync import ../other-project
+acs import ../other-project
 ```
 
 ### Automation with --yes
 
 ```bash
 # In CI/CD pipelines
-vsync sync --yes
+acs sync --yes
 ```
 
 ---
@@ -541,10 +541,10 @@ vsync sync --yes
 
 ```bash
 # General help
-vsync --help
+acs --help
 
 # Command-specific help
-vsync sync --help
+acs sync --help
 ```
 
 ## Next Steps

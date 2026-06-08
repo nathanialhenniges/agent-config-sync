@@ -1,21 +1,21 @@
 ---
 title: 贡献指南
-description: 为 vsync 开发做贡献。学习设置、TDD 工作流、代码标准、添加工具适配器、PR 流程和开发指南。TypeScript、pnpm monorepo、612 个测试。
+description: 为 acs 开发做贡献。学习设置、TDD 工作流、代码标准、添加工具适配器、PR 流程和开发指南。TypeScript、pnpm monorepo、612 个测试。
 ---
 
 # 贡献指南
 
-感谢您对贡献 vsync 的兴趣！本指南将帮助您开始。
+感谢您对贡献 acs 的兴趣！本指南将帮助您开始。
 
 ## 贡献方式
 
 ### ⭐ Star 仓库
 
-支持项目的最简单方式是在 [GitHub 上 star 它](https://github.com/nicepkg/vsync)。这有助于其他人发现这个工具。
+支持项目的最简单方式是在 [GitHub 上 star 它](https://github.com/B0llerwagen/agent-config-sync)。这有助于其他人发现这个工具。
 
 ### 🐛 报告 Bug
 
-发现了 bug？[提交 issue](https://github.com/nicepkg/vsync/issues/new)，包含：
+发现了 bug？[提交 issue](https://github.com/B0llerwagen/agent-config-sync/issues/new)，包含：
 - 问题的清晰描述
 - 重现步骤
 - 期望 vs 实际行为
@@ -23,7 +23,7 @@ description: 为 vsync 开发做贡献。学习设置、TDD 工作流、代码�
 
 ### 💡 建议功能
 
-有想法？[提交功能请求](https://github.com/nicepkg/vsync/issues/new)，描述：
+有想法？[提交功能请求](https://github.com/B0llerwagen/agent-config-sync/issues/new)，描述：
 - 您试图解决的问题
 - 您提议的解决方案
 - 用例和好处
@@ -54,8 +54,8 @@ description: 为 vsync 开发做贡献。学习设置、TDD 工作流、代码�
 ### 克隆仓库
 
 ```bash
-git clone https://github.com/nicepkg/vsync.git
-cd vsync
+git clone https://github.com/B0llerwagen/agent-config-sync.git
+cd acs
 ```
 
 ### 安装依赖
@@ -71,10 +71,10 @@ pnpm install
 
 ### 项目结构
 
-vsync 使用 pnpm monorepo：
+acs 使用 pnpm monorepo：
 
 ```
-vsync/
+acs/
 ├── pnpm-workspace.yaml     # Workspace 配置
 ├── cli/                    # CLI workspace 包
 │   ├── package.json        # CLI 依赖
@@ -123,15 +123,15 @@ pnpm lint
 cd cli
 npm link
 
-# 现在您可以全局运行 vsync
-vsync --version
+# 现在您可以全局运行 acs
+acs --version
 ```
 
 ---
 
 ## 开发工作流
 
-vsync 遵循**测试驱动开发（TDD）**方法：
+acs 遵循**测试驱动开发（TDD）**方法：
 
 ### 1. 读取当前任务
 
@@ -575,9 +575,9 @@ export function myFunction(paramName: string): string {
 
 需要贡献帮助？
 
-- **讨论**：[GitHub Discussions](https://github.com/nicepkg/vsync/discussions)
-- **Issues**：[在 GitHub 上提问](https://github.com/nicepkg/vsync/issues)
-- **Email**：2214962083@qq.com
+- **讨论**：[GitHub Discussions](https://github.com/B0llerwagen/agent-config-sync/discussions)
+- **Issues**：[在 GitHub 上提问](https://github.com/B0llerwagen/agent-config-sync/issues)
+- **Email**：
 
 ---
 
@@ -604,4 +604,4 @@ export function myFunction(paramName: string): string {
 - 发布说明
 - GitHub 贡献者图表
 
-感谢您让 vsync 变得更好！🎉
+感谢您让 acs 变得更好！🎉

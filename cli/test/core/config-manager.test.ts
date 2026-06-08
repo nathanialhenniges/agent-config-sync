@@ -10,17 +10,17 @@ import {
   mergeConfigs,
   loadMergedConfig,
 } from "@src/core/config-manager.js";
-import type { VSyncConfig } from "@src/types/config.js";
+import type { AcsConfig } from "@src/types/config.js";
 import { isSamePath } from "../utils/path.js";
 
-const testRoot = path.join(path.parse(process.cwd()).root, "vsync-test");
+const testRoot = path.join(path.parse(process.cwd()).root, "acs-test");
 const homeDir = path.join(testRoot, "home", "user");
 
 describe("Config Manager", () => {
   beforeEach(() => {
     mockFs({
       "/project": {
-        ".vsync.json": JSON.stringify({
+        ".acs.json": JSON.stringify({
           version: "3.0.0",
           level: "project",
           source_tool: "claude-code",
@@ -32,7 +32,7 @@ describe("Config Manager", () => {
         }),
       },
       [homeDir]: {
-        ".vsync.json": JSON.stringify({
+        ".acs.json": JSON.stringify({
           version: "3.0.0",
           level: "user",
           source_tool: "cursor",
@@ -54,14 +54,14 @@ describe("Config Manager", () => {
   describe("getConfigPath", () => {
     it("should return project config path", () => {
       const configPath = getConfigPath("project", "/project");
-      expect(isSamePath(configPath, path.join("/project", ".vsync.json"))).toBe(
+      expect(isSamePath(configPath, path.join("/project", ".acs.json"))).toBe(
         true,
       );
     });
 
     it("should return user config path", () => {
       const configPath = getConfigPath("user", undefined, homeDir);
-      expect(isSamePath(configPath, path.join(homeDir, ".vsync.json"))).toBe(
+      expect(isSamePath(configPath, path.join(homeDir, ".acs.json"))).toBe(
         true,
       );
     });
@@ -91,7 +91,7 @@ describe("Config Manager", () => {
     it("should throw error for invalid JSON", async () => {
       mockFs({
         "/bad": {
-          ".vsync.json": "{ invalid json",
+          ".acs.json": "{ invalid json",
         },
       });
 
@@ -101,7 +101,7 @@ describe("Config Manager", () => {
 
   describe("saveConfig", () => {
     it("should save project-level config", async () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -114,7 +114,7 @@ describe("Config Manager", () => {
 
       await saveConfig(config, "project", "/empty");
 
-      const saved = await readFile("/empty/.vsync.json", "utf-8");
+      const saved = await readFile("/empty/.acs.json", "utf-8");
       const parsed = JSON.parse(saved);
 
       expect(parsed.version).toBe("3.0.0");
@@ -122,7 +122,7 @@ describe("Config Manager", () => {
     });
 
     it("should save user-level config", async () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "cursor",
@@ -135,14 +135,14 @@ describe("Config Manager", () => {
 
       await saveConfig(config, "user", "/empty", homeDir);
 
-      const saved = await readFile(path.join(homeDir, ".vsync.json"), "utf-8");
+      const saved = await readFile(path.join(homeDir, ".acs.json"), "utf-8");
       const parsed = JSON.parse(saved);
 
       expect(parsed.level).toBe("user");
     });
 
     it("should format JSON with indentation", async () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -155,7 +155,7 @@ describe("Config Manager", () => {
 
       await saveConfig(config, "project", "/empty");
 
-      const saved = await readFile("/empty/.vsync.json", "utf-8");
+      const saved = await readFile("/empty/.acs.json", "utf-8");
       expect(saved).toContain("\n");
       expect(saved).toContain("  ");
     });
@@ -163,7 +163,7 @@ describe("Config Manager", () => {
 
   describe("validateConfig", () => {
     it("should validate correct config", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -185,7 +185,7 @@ describe("Config Manager", () => {
         source_tool: "claude-code",
         target_tools: ["cursor"],
         sync_config: { skills: true, mcp: true },
-      } as VSyncConfig;
+      } as AcsConfig;
 
       const result = validateConfig(config);
       expect(result.valid).toBe(false);
@@ -193,7 +193,7 @@ describe("Config Manager", () => {
     });
 
     it("should reject invalid tool names", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -207,7 +207,7 @@ describe("Config Manager", () => {
     });
 
     it("should reject empty target_tools", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -220,7 +220,7 @@ describe("Config Manager", () => {
     });
 
     it("should reject source_tool in target_tools", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -233,7 +233,7 @@ describe("Config Manager", () => {
     });
 
     it("should require at least one sync type enabled", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -246,7 +246,7 @@ describe("Config Manager", () => {
     });
 
     it("should accept valid symlink configuration", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -260,7 +260,7 @@ describe("Config Manager", () => {
     });
 
     it("should accept config without symlink fields (backwards compatible)", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -280,7 +280,7 @@ describe("Config Manager", () => {
         target_tools: ["cursor"],
         sync_config: { skills: true, mcp: true },
         use_symlinks_for_skills: "yes", // Should be boolean
-      } as Omit<VSyncConfig, "use_symlinks_for_skills">;
+      } as Omit<AcsConfig, "use_symlinks_for_skills">;
 
       const result = validateConfig(config);
       expect(result.valid).toBe(false);
@@ -290,7 +290,7 @@ describe("Config Manager", () => {
     });
 
     it("should accept valid language preference", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -304,7 +304,7 @@ describe("Config Manager", () => {
     });
 
     it("should accept config without language (backwards compatible)", () => {
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -324,7 +324,7 @@ describe("Config Manager", () => {
         target_tools: ["cursor"],
         sync_config: { skills: true, mcp: true },
         language: "fr", // Should be 'en' or 'zh'
-      } as Omit<VSyncConfig, "language">;
+      } as Omit<AcsConfig, "language">;
 
       const result = validateConfig(config);
       expect(result.valid).toBe(false);
@@ -339,7 +339,7 @@ describe("Config Manager", () => {
         target_tools: ["cursor"],
         sync_config: { skills: true, mcp: true },
         language: 123, // Should be string
-      } as Omit<VSyncConfig, "language">;
+      } as Omit<AcsConfig, "language">;
 
       const result = validateConfig(config);
       expect(result.valid).toBe(false);
@@ -349,7 +349,7 @@ describe("Config Manager", () => {
 
   describe("mergeConfigs", () => {
     it("should merge user and project configs with project taking precedence", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "cursor",
@@ -360,7 +360,7 @@ describe("Config Manager", () => {
         },
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -382,7 +382,7 @@ describe("Config Manager", () => {
     });
 
     it("should use user config when project config is undefined", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "cursor",
@@ -403,7 +403,7 @@ describe("Config Manager", () => {
     });
 
     it("should use project config when user config is undefined", () => {
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -422,7 +422,7 @@ describe("Config Manager", () => {
     });
 
     it("should preserve last_sync from most recent config", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "cursor",
@@ -431,7 +431,7 @@ describe("Config Manager", () => {
         last_sync: "2026-01-20T10:00:00Z",
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -447,7 +447,7 @@ describe("Config Manager", () => {
     });
 
     it("should merge target_tools arrays from both configs", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -455,7 +455,7 @@ describe("Config Manager", () => {
         sync_config: { skills: true, mcp: true },
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -476,7 +476,7 @@ describe("Config Manager", () => {
     });
 
     it("should merge symlink configuration with project taking precedence", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -485,7 +485,7 @@ describe("Config Manager", () => {
         use_symlinks_for_skills: true,
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -501,7 +501,7 @@ describe("Config Manager", () => {
     });
 
     it("should inherit symlink configuration from user config if project doesn't have it", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -510,7 +510,7 @@ describe("Config Manager", () => {
         use_symlinks_for_skills: true,
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -525,7 +525,7 @@ describe("Config Manager", () => {
     });
 
     it("should preserve language preference from user config", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -534,7 +534,7 @@ describe("Config Manager", () => {
         language: "zh",
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -549,7 +549,7 @@ describe("Config Manager", () => {
     });
 
     it("should not have language if neither config has it", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -557,7 +557,7 @@ describe("Config Manager", () => {
         sync_config: { skills: true, mcp: true },
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -571,7 +571,7 @@ describe("Config Manager", () => {
     });
 
     it("should merge agents and commands config fields (not drop them)", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -584,7 +584,7 @@ describe("Config Manager", () => {
         },
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -607,7 +607,7 @@ describe("Config Manager", () => {
     });
 
     it("should default agents and commands to true if not specified", () => {
-      const userConfig: VSyncConfig = {
+      const userConfig: AcsConfig = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
@@ -619,7 +619,7 @@ describe("Config Manager", () => {
         },
       };
 
-      const projectConfig: VSyncConfig = {
+      const projectConfig: AcsConfig = {
         version: "3.0.0",
         level: "project",
         source_tool: "claude-code",

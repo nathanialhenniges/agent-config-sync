@@ -7,10 +7,10 @@
 import { cp, mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { selectableSurfaces } from "@src/ui/menu.js";
 import { buildPreview, renderPreview } from "@src/ui/preview.js";
 import { renderBoard } from "@src/ui/run.js";
 import { computeSurfaceStatus } from "@src/ui/surface-status.js";
-import { selectableSurfaces } from "@src/ui/menu.js";
 
 const HOME = homedir();
 const SB = join(process.cwd(), "..", "dogfood-sandbox");
@@ -26,7 +26,10 @@ async function cpSafe(from: string, to: string) {
 await rm(SB, { recursive: true, force: true });
 await mkdir(join(SB, ".claude"), { recursive: true });
 await mkdir(join(SB, ".codex"), { recursive: true });
-await cpSafe(join(HOME, ".claude/settings.json"), join(SB, ".claude/settings.json"));
+await cpSafe(
+  join(HOME, ".claude/settings.json"),
+  join(SB, ".claude/settings.json"),
+);
 await cpSafe(
   join(HOME, ".claude/settings.local.json"),
   join(SB, ".claude/settings.local.json"),

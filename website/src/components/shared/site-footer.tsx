@@ -6,12 +6,10 @@ import {
   authorConfig,
 } from "~/lib/site-info";
 import { cn } from "~/lib/utils";
-import { GitHubIcon, BilibiliIcon, DouyinIcon, XIcon } from "./social-icons";
+import { GitHubIcon, XIcon } from "./social-icons";
 
 const socialIconMap = {
   github: GitHubIcon,
-  bilibili: BilibiliIcon,
-  douyin: DouyinIcon,
   twitter: XIcon,
 } as const;
 

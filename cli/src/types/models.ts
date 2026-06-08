@@ -1,5 +1,5 @@
 /**
- * Data model type definitions for vsync
+ * Data model type definitions for acs
  * Defines Skills, Agents, and MCP Server structures
  */
 

@@ -1,5 +1,5 @@
 const pkgRoot = process.env.SEMREL_PKG_ROOT || "cli";
-const pkgName = process.env.SEMREL_PKG_NAME || "@nicepkg/vsync";
+const pkgName = process.env.SEMREL_PKG_NAME || "acs";
 const changelogFile = "CHANGELOG.md";
 const assets = [`${pkgRoot}/package.json`, changelogFile];
 

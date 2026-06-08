@@ -1,5 +1,5 @@
 /**
- * Configuration manager for .vsync.json
+ * Configuration manager for .acs.json
  * Pure config operations (no UI logic)
  *
  * Separation of Concerns:
@@ -13,8 +13,8 @@ import { join } from "node:path";
 import { cwd } from "node:process";
 import { ZodError, type ZodIssue } from "zod";
 import { getAvailableTools } from "@src/adapters/registry.js";
-import type { VSyncConfig, ConfigLevel } from "@src/types/config.js";
-import { createVSyncConfigSchema } from "@src/types/config.js";
+import type { AcsConfig, ConfigLevel } from "@src/types/config.js";
+import { createAcsConfigSchema } from "@src/types/config.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 
 /**
@@ -40,10 +40,10 @@ export function getConfigPath(
 ): string {
   if (level === "project") {
     const dir = projectDir ?? cwd();
-    return join(dir, ".vsync.json");
+    return join(dir, ".acs.json");
   } else {
     const dir = userDir ?? homedir();
-    return join(dir, ".vsync.json");
+    return join(dir, ".acs.json");
   }
 }
 
@@ -60,12 +60,12 @@ export async function loadConfig(
   level: ConfigLevel,
   projectDir?: string,
   userDir?: string,
-): Promise<VSyncConfig> {
+): Promise<AcsConfig> {
   const configPath = getConfigPath(level, projectDir, userDir);
 
   try {
     const content = await readFile(configPath, "utf-8");
-    const config = JSON.parse(content) as VSyncConfig;
+    const config = JSON.parse(content) as AcsConfig;
 
     // Validate loaded config
     const validation = validateConfig(config);
@@ -78,7 +78,7 @@ export async function loadConfig(
     if (error instanceof Error) {
       if ("code" in error && error.code === "ENOENT") {
         throw new Error(
-          `Configuration file not found: ${configPath}. Run 'vsync init' first.`,
+          `Configuration file not found: ${configPath}. Run 'acs init' first.`,
         );
       }
       throw error;
@@ -97,7 +97,7 @@ export async function loadConfig(
  * @param userDir - User home directory (optional)
  */
 export async function saveConfig(
-  config: VSyncConfig,
+  config: AcsConfig,
   level: ConfigLevel,
   projectDir?: string,
   userDir?: string,
@@ -128,9 +128,9 @@ export async function saveConfig(
  * @throws Error if both configs are undefined
  */
 export function mergeConfigs(
-  userConfig?: VSyncConfig,
-  projectConfig?: VSyncConfig,
-): VSyncConfig {
+  userConfig?: AcsConfig,
+  projectConfig?: AcsConfig,
+): AcsConfig {
   if (!userConfig && !projectConfig) {
     throw new Error("At least one config must be provided");
   }
@@ -140,7 +140,7 @@ export function mergeConfigs(
   if (!projectConfig) return userConfig;
 
   // Merge with project taking precedence
-  const merged: VSyncConfig = {
+  const merged: AcsConfig = {
     version: projectConfig.version || userConfig.version,
     level: projectConfig.level, // Always use project level when merging
   };
@@ -209,9 +209,9 @@ export function mergeConfigs(
 export async function loadMergedConfig(
   projectDir: string,
   userDir?: string,
-): Promise<VSyncConfig> {
-  let userConfig: VSyncConfig | undefined;
-  let projectConfig: VSyncConfig | undefined;
+): Promise<AcsConfig> {
+  let userConfig: AcsConfig | undefined;
+  let projectConfig: AcsConfig | undefined;
 
   // Try to load user config
   try {
@@ -229,7 +229,7 @@ export async function loadMergedConfig(
 
   // If neither exists, throw error
   if (!userConfig && !projectConfig) {
-    throw new Error("No configuration found. Run 'vsync init' to create one.");
+    throw new Error("No configuration found. Run 'acs init' to create one.");
   }
 
   return mergeConfigs(userConfig, projectConfig);
@@ -296,13 +296,13 @@ function extractZodErrors(issues: ZodIssue[]): string[] {
  * @param config - Configuration to validate
  * @returns Validation result with errors if any
  */
-export function validateConfig(config: VSyncConfig): ValidationResult {
+export function validateConfig(config: AcsConfig): ValidationResult {
   try {
     // Get valid tools from registry (dynamic validation)
     const validTools = getAvailableTools();
 
     // Create schema with current valid tools
-    const schema = createVSyncConfigSchema(validTools);
+    const schema = createAcsConfigSchema(validTools);
 
     // Validate config
     schema.parse(config);

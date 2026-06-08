@@ -24,12 +24,12 @@ jobs:
       matrix:
         package:
           # When you add a new package, add a new line here
-          - name: "@nicepkg/vsync"
+          - name: "acs"
             dir: "cli"
-            display: "vsync (CLI)"
+            display: "acs (CLI)"
           # - name: "core"
           #   dir: "core"
-          #   display: "vsync (core)"
+          #   display: "acs (core)"
 
     steps:
       - name: Checkout
@@ -107,8 +107,8 @@ jobs:
 
             ### ✅ Quick verification (CLI)
             \`\`\`bash
-            vsync --version
-            vsync --help
+            acs --version
+            acs --help
             \`\`\`
 
             ### 🔎 Raw publish output (for troubleshooting)

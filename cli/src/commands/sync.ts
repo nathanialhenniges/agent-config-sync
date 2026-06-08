@@ -1,5 +1,5 @@
 /**
- * vsync sync command
+ * acs sync command
  * Synchronize configurations across tools
  */
 
@@ -40,14 +40,14 @@ import type {
   ConfigLevel,
   SyncMode,
   ToolName,
-  VSyncConfig,
+  AcsConfig,
 } from "@src/types/config.js";
 import type { Manifest, ItemType } from "@src/types/manifest.js";
 import type {
   MCPServer,
   Skill,
   Agent,
-  Command as VibeCommand,
+  Command as AcsCommand,
 } from "@src/types/models.js";
 import type { SyncPlan } from "@src/types/plan.js";
 import { ensureConfig } from "@src/utils/config-initializer.js";
@@ -101,7 +101,7 @@ export interface SourceData {
   skills: Skill[];
   mcpServers: MCPServer[];
   agents: Agent[];
-  commands: VibeCommand[];
+  commands: AcsCommand[];
 }
 
 /**
@@ -181,13 +181,13 @@ export function detectFirstTimeSkillsSync(manifest: Manifest): boolean {
  * Determine if we should prompt user about symlink usage
  * Only prompt on first sync when use_symlinks_for_skills is undefined
  *
- * @param config - vsync configuration
+ * @param config - acs configuration
  * @param manifest - Current manifest
  * @param targetTools - Target tools to sync to
  * @returns True if should prompt for symlink preference
  */
 export function shouldPromptForSymlinks(
-  config: VSyncConfig,
+  config: AcsConfig,
   manifest: Manifest,
   targetTools: ToolName[],
 ): boolean {
@@ -217,7 +217,7 @@ interface TargetConfig {
   skills: Skill[];
   mcpServers: MCPServer[];
   agents: Agent[];
-  commands: VibeCommand[];
+  commands: AcsCommand[];
   capabilities: import("@src/adapters/base.js").AdapterCapabilities;
 }
 
@@ -358,7 +358,7 @@ export async function calculateSyncDiff(
   targetTools: ToolName[],
   manifest: Manifest,
   mode: SyncMode,
-  syncConfig: VSyncConfig["sync_config"],
+  syncConfig: AcsConfig["sync_config"],
   projectDir: string,
   level: ConfigLevel,
 ): Promise<SyncPlan> {
@@ -557,12 +557,12 @@ export async function updateManifestAfterSync(
 /**
  * Setup symlinks for skills directories when enabled
  *
- * @param config - Vibe configuration
+ * @param config - acs configuration
  * @param plan - Sync plan
  * @param projectDir - Project directory
  */
 export async function syncWithSymlinks(
-  config: VSyncConfig,
+  config: AcsConfig,
   plan: SyncPlan,
   projectDir: string,
 ): Promise<void> {
@@ -631,7 +631,7 @@ export async function syncWithSymlinks(
  * Updates config with user's choice and saves
  */
 async function promptForSymlinkUsage(
-  config: VSyncConfig,
+  config: AcsConfig,
   projectDir: string,
 ): Promise<void> {
   const useSymlinks = await SyncUI.promptForSymlinkUsage(config);
@@ -650,7 +650,7 @@ async function promptForSymlinkUsage(
 interface SyncContext {
   projectDir: string;
   mode: SyncMode;
-  config: VSyncConfig;
+  config: AcsConfig;
   sourceData: SourceData;
   manifest: Manifest;
 }

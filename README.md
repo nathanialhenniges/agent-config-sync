@@ -15,9 +15,8 @@ You use **Codex** some days and **Claude Code** others. Switching means your ski
 servers, instructions and permission settings drift apart. `agent-config-sync` keeps them
 in sync — you launch one terminal tool, see what's out of sync, preview the change, and apply it.
 
-> Fork of [nicepkg/vsync](https://github.com/nicepkg/vsync) (MIT). Adds an **instructions** bridge
-> (`CLAUDE.md` ↔ `AGENTS.md`) and a **settings/permissions** mapper that vsync doesn't have, plus a
-> fix for Claude's local-scope MCP servers. Full credit for the underlying engine to the vsync authors.
+> Built around an **instructions** bridge (`CLAUDE.md` ↔ `AGENTS.md`) and a **settings/permissions**
+> mapper, plus a fix for Claude's local-scope MCP servers. MIT licensed — see [`LICENSE`](./LICENSE).
 
 ## What it keeps in sync
 
@@ -80,5 +79,4 @@ node cli/dist/index.js sync --dry-run    # preview only
 
 ## Credits & license
 
-MIT. Built on [nicepkg/vsync](https://github.com/nicepkg/vsync) — see [`LICENSE`](./LICENSE).
-The instructions bridge and settings mapper are additions in this fork.
+MIT — see [`LICENSE`](./LICENSE) for full copyright and attribution.

@@ -213,7 +213,7 @@ registerCoreAdapters();
  * @example
  * ```typescript
  * // In a plugin package
- * import { registerAdapter } from 'vsync';
+ * import { registerAdapter } from 'acs';
  *
  * class MyCustomAdapter extends BaseAdapter {
  *   static readonly TOOL_NAME = "my-tool";

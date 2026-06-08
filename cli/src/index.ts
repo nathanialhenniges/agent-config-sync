@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * vsync CLI Entry Point
+ * acs CLI Entry Point
  *
  * AI Coding Tool Config Synchronizer
  * Single source of truth → Compile to multiple formats → Diff-based sync

@@ -33,7 +33,7 @@ export function createCLI(): Command {
   const program = new Command();
 
   program
-    .name("vsync")
+    .name("acs")
     .description(
       "AI Coding Tool Config Synchronizer\n" +
         "Single source of truth → Compile to multiple formats → Diff-based sync",
@@ -58,7 +58,7 @@ export function createCLI(): Command {
     }
     if (err.code === "commander.unknownCommand") {
       console.error(`\nError: Unknown command '${err.message}'`);
-      console.error("Run 'vsync --help' to see available commands\n");
+      console.error("Run 'acs --help' to see available commands\n");
       process.exit(1);
     }
     throw err;
@@ -79,7 +79,7 @@ export async function runCLI(): Promise<void> {
 
     const program = createCLI();
 
-    // No subcommand (bare `vsync`, or only the global --user flag) → launch the
+    // No subcommand (bare `acs`, or only the global --user flag) → launch the
     // interactive UI. Everything else (subcommands, --help, --version) → commander.
     const rest = process.argv.slice(2);
     const isUiInvocation =

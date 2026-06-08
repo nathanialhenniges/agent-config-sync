@@ -1,5 +1,5 @@
 {
-  "name": "@nicepkg/vsync",
+  "name": "acs",
   "version": "1.1.0",
   "description": "Sync MCP servers, Skills, Agents & Commands across Claude Code, Cursor, OpenCode, Codex. One config, all tools.",
   "type": "module",
@@ -44,16 +44,14 @@
     "automation"
   ],
   "author": {
-    "name": "Jinming Yang",
-    "email": "2214962083@qq.com",
-    "url": "https://github.com/2214962083"
+    "name": "B0llerwagen",
+    "url": "https://github.com/B0llerwagen"
   },
   "publishConfig": {
     "access": "public"
   },
   "bin": {
-    "vsync": "./dist/index.js",
-    "agent-config-sync": "./dist/index.js"
+    "acs": "./dist/index.js"
   },
   "files": [
     "dist",

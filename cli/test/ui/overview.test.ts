@@ -217,7 +217,7 @@ describe("renderOverview", () => {
     const text = renderOverview(o);
 
     // header card with the tool set
-    expect(text).toContain("agent-config-sync");
+    expect(text).toContain("acs");
     expect(text).toContain("claude-code");
     expect(text).toContain("codex");
     // one block per surface label

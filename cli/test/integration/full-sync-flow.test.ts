@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { syncCommand } from "@src/commands/sync.js";
 import { saveConfig } from "@src/core/config-manager.js";
 import { getProjectCacheDir } from "@src/core/manifest-manager.js";
-import type { VSyncConfig } from "@src/types/config.js";
+import type { AcsConfig } from "@src/types/config.js";
 
 // Mock config-initializer to skip prompts
 vi.mock("@src/utils/config-initializer.js", async (importOriginal) => {
@@ -41,7 +41,7 @@ describe("Full Sync Flow Integration", () => {
     originalCwd = process.cwd();
 
     // Create temporary test directory
-    testDir = await fs.mkdtemp(path.join(tmpdir(), "vsync-test-"));
+    testDir = await fs.mkdtemp(path.join(tmpdir(), "acs-test-"));
     claudeDir = path.join(testDir, ".claude");
     cursorDir = path.join(testDir, ".cursor");
     opencodeDir = path.join(testDir, ".opencode");
@@ -64,7 +64,7 @@ describe("Full Sync Flow Integration", () => {
     await fs.mkdir(cacheDir, { recursive: true });
 
     // Create minimal user config to avoid language prompts
-    const userConfigPath = path.join(process.env.HOME || "~", ".vsync.json");
+    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
     try {
       await fs.writeFile(
         userConfigPath,
@@ -97,7 +97,7 @@ describe("Full Sync Flow Integration", () => {
     }
 
     // Cleanup user config file
-    const userConfigPath = path.join(process.env.HOME || "~", ".vsync.json");
+    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
     try {
       await fs.unlink(userConfigPath);
     } catch {
@@ -126,7 +126,7 @@ This is a test skill content.`;
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -191,7 +191,7 @@ This is a test skill content.`;
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -250,7 +250,7 @@ This is a test agent.`;
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -305,7 +305,7 @@ This is a test command.`;
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -374,7 +374,7 @@ This is a test command.`;
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -471,7 +471,7 @@ Content 2`,
       );
 
       // Setup config (safe mode)
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -586,7 +586,7 @@ Content 2`,
       );
 
       // Setup config (prune mode)
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -641,7 +641,7 @@ Content for multiple targets.`;
       );
 
       // Setup config with multiple targets
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",
@@ -699,7 +699,7 @@ Content`,
       );
 
       // Setup config
-      const config: VSyncConfig = {
+      const config: AcsConfig = {
         version: "1.0.0",
         level: "project",
         source_tool: "claude-code",

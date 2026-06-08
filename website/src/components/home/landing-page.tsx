@@ -1,22 +1,10 @@
 /**
- * =============================================================================
- * TODO: CUSTOMIZE THIS LANDING PAGE FOR YOUR PROJECT
- * =============================================================================
- * This is a feature-rich landing page template. Customize or simplify as needed.
+ * Landing page for acs.
  *
- * STRUCTURE OVERVIEW:
- * 1. Hero Section     - Main headline, subtitle, CTA buttons, demo command
- * 2. Problem Section  - Before/After comparison cards (edit `problems` array)
- * 3. Workflows Grid   - Feature cards linking to docs (edit `workflows` array)
- * 4. CTA Section      - Final call-to-action
- *
- * QUICK CUSTOMIZATION:
- * - Edit translations in the `t` object inside LandingPage component
- * - Edit `workflows` array to change feature cards
- * - Edit `problems` array to change comparison cards
- * - Change the demo command in Hero section (search "npx your-cli-command")
- * - Remove sections you don't need
- * =============================================================================
+ * Sections: Hero (headline, CTA, demo command) · Problem (before/after cards) ·
+ * Workflows grid (feature cards) · CTA. Translations live in the `t` object
+ * inside the LandingPage component; feature/comparison content in the
+ * `workflows` and `problems` arrays.
  */
 "use client";
 
@@ -43,7 +31,7 @@ const Hero3D = dynamic(() => import("./hero-3d").then((mod) => mod.Hero3D), {
 });
 
 // =============================================================================
-// vsync Features - Core capabilities of the configuration sync tool
+// acs Features - Core capabilities of the configuration sync tool
 // =============================================================================
 const workflows = [
   {
@@ -115,7 +103,7 @@ const workflows = [
 ];
 
 // =============================================================================
-// vsync Pain Points - Before/After comparison showing the value proposition
+// acs Pain Points - Before/After comparison showing the value proposition
 // =============================================================================
 const problems = [
   {
@@ -125,8 +113,8 @@ const problems = [
       zh: "在多个氛围编程工具间管理配置 - 不同目录、不同格式、无尽的手动复制",
     },
     gain: {
-      en: "One command syncs everything. vsync handles all format conversions automatically.",
-      zh: "一条命令同步所有内容。vsync 自动处理所有格式转换。",
+      en: "One command syncs everything. acs handles all format conversions automatically.",
+      zh: "一条命令同步所有内容。acs 自动处理所有格式转换。",
     },
   },
   {
@@ -136,8 +124,8 @@ const problems = [
       zh: "Claude Code 用 ${VAR}，Cursor 需要 ${env:VAR}，OpenCode 要求 {env:VAR}。迁移后 MCP servers 就崩了。",
     },
     gain: {
-      en: "vsync automatically converts env var syntax for each tool. No more broken MCP servers.",
-      zh: "vsync 为每个工具自动转换环境变量语法。不再有坏掉的 MCP servers。",
+      en: "acs automatically converts env var syntax for each tool. No more broken MCP servers.",
+      zh: "acs 为每个工具自动转换环境变量语法。不再有坏掉的 MCP servers。",
     },
   },
   {
@@ -180,22 +168,22 @@ type Translation = {
 export function LandingPage({ lang }: { lang: "en" | "zh" }) {
   const t: Translation = {
     hero: {
-      title: lang === "en" ? "Vsync" : "Vsync",
+      title: lang === "en" ? "acs" : "acs",
       subtitle:
         lang === "en"
           ? "One config. Many AI tools. Zero pain."
           : "一处配置，多个 AI 工具同步，不再折腾。",
       desc:
         lang === "en"
-          ? "Each vibe coding tool (Claude Code, Cursor, OpenCode, Codex) has its own directories and formats. Skills, MCP servers, Agents, Commands - they're all different. vsync keeps everything in sync automatically. No more manual copying, no more broken configs."
-          : "每个氛围编程工具（Claude Code、Cursor、OpenCode、Codex）都有自己的目录和格式。Skills、MCP servers、Agents、Commands - 都不一样。vsync 自动保持所有内容同步。不再手动复制，不再有坏掉的配置。",
+          ? "Each vibe coding tool (Claude Code, Cursor, OpenCode, Codex) has its own directories and formats. Skills, MCP servers, Agents, Commands - they're all different. acs keeps everything in sync automatically. No more manual copying, no more broken configs."
+          : "每个氛围编程工具（Claude Code、Cursor、OpenCode、Codex）都有自己的目录和格式。Skills、MCP servers、Agents、Commands - 都不一样。acs 自动保持所有内容同步。不再手动复制，不再有坏掉的配置。",
       getStarted: lang === "en" ? "Get Started" : "开始使用",
       viewGithub: lang === "en" ? "Star on GitHub" : "Star on GitHub",
     },
     problem: {
-      title: lang === "en" ? "Before & After vsync" : "使用 vsync 前后对比",
-      without: lang === "en" ? "Without vsync" : "没有 vsync",
-      with: lang === "en" ? "With vsync" : "有了 vsync",
+      title: lang === "en" ? "Before & After acs" : "使用 acs 前后对比",
+      without: lang === "en" ? "Without acs" : "没有 acs",
+      with: lang === "en" ? "With acs" : "有了 acs",
     },
     workflows: {
       title: lang === "en" ? "Core Features" : "核心特性",
@@ -272,9 +260,7 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                   <div className="bg-card/80 border-primary/10 rounded-xl border p-6 shadow-2xl backdrop-blur-md">
                     <div className="flex items-center overflow-x-auto text-left font-mono text-sm whitespace-nowrap md:text-base">
                       <span className="text-primary mr-3 select-none">$</span>
-                      <span className="text-foreground">
-                        npx @nicepkg/vsync sync
-                      </span>
+                      <span className="text-foreground">npx acs sync</span>
                     </div>
                   </div>
                 </div>

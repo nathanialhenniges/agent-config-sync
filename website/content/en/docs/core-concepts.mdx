@@ -1,19 +1,19 @@
 ---
 title: Core Concepts
-description: Master vsync architecture - learn sync modes (safe vs prune), configuration layers (project vs user), manifest system, atomic operations, and how environment variables are preserved safely.
+description: Master acs architecture - learn sync modes (safe vs prune), configuration layers (project vs user), manifest system, atomic operations, and how environment variables are preserved safely.
 ---
 
 # Core Concepts
 
-Learn the fundamental concepts that power vsync.
+Learn the fundamental concepts that power acs.
 
-## How vsync Works
+## How acs Works
 
-vsync follows a simple but powerful workflow:
+acs follows a simple but powerful workflow:
 
 ```mermaid
 flowchart TD
-    A[Pick Source Tool<br/>Your source of truth] --> B[vsync reads configs<br/>Skills, MCP, Agents, Commands]
+    A[Pick Source Tool<br/>Your source of truth] --> B[acs reads configs<br/>Skills, MCP, Agents, Commands]
     B --> C[Compare with targets<br/>Calculate differences]
     C --> D[Show you the plan<br/>What will change]
     D --> E{Your approval}
@@ -29,7 +29,7 @@ flowchart TD
 
 ### The Process
 
-1. **Read Source**: vsync reads configuration from your chosen source tool
+1. **Read Source**: acs reads configuration from your chosen source tool
 2. **Normalize**: Converts tool-specific formats to a unified data model
 3. **Calculate Diff**: Compares source with targets using 3-way diff (source, target, manifest)
 4. **Generate Plan**: Creates a detailed sync plan showing all operations
@@ -40,7 +40,7 @@ flowchart TD
 
 ## Source of Truth Concept
 
-vsync uses a **unidirectional sync model**:
+acs uses a **unidirectional sync model**:
 
 - **Source Tool**: Your reference standard—where you edit configurations
 - **Target Tools**: They sync FROM the source—changes here will be overwritten
@@ -59,11 +59,11 @@ Claude Code (Source)  →  Cursor (Target)
 
 ## Configuration Layers
 
-vsync supports two configuration layers:
+acs supports two configuration layers:
 
 ### Project Layer (Default)
 
-Located at: `<project>/.vsync.json`
+Located at: `<project>/.acs.json`
 
 **Use for**:
 - Team-shared configurations
@@ -71,13 +71,13 @@ Located at: `<project>/.vsync.json`
 - Checked into version control
 
 ```bash
-vsync init       # Create project config
-vsync sync       # Sync project configs
+acs init       # Create project config
+acs sync       # Sync project configs
 ```
 
 ### User Layer (Global)
 
-Located at: `~/.vsync.json`
+Located at: `~/.acs.json`
 
 **Use for**:
 - Personal global configurations
@@ -85,13 +85,13 @@ Located at: `~/.vsync.json`
 - Not shared with team
 
 ```bash
-vsync init --user    # Create user config
-vsync sync --user    # Sync user configs
+acs init --user    # Create user config
+acs sync --user    # Sync user configs
 ```
 
 ## Sync Modes
 
-vsync offers two sync modes to handle different scenarios:
+acs offers two sync modes to handle different scenarios:
 
 ### Safe Mode (Default)
 
@@ -103,7 +103,7 @@ vsync offers two sync modes to handle different scenarios:
 **When to use**: Daily syncing, team environments, when you want conservative behavior
 
 ```bash
-vsync sync
+acs sync
 ```
 
 **Example**:
@@ -124,7 +124,7 @@ Result: skill-a, skill-b, skill-c, skill-old (old one kept)
 **When to use**: Cleaning up old configs, strict mirroring, when you want exact replicas
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 **Example**:
@@ -137,7 +137,7 @@ Result: skill-a, skill-b, skill-c (old one removed)
 
 ## The Manifest System
 
-vsync uses a manifest file (`.vsync-cache/manifest.json`) to track sync state.
+acs uses a manifest file (`.acs-cache/manifest.json`) to track sync state.
 
 ### What the Manifest Does
 
@@ -185,7 +185,7 @@ This ensures your configs are never left in a corrupted state, even if the proce
 
 ## Environment Variable Preservation
 
-vsync **never expands** environment variables—it preserves the syntax:
+acs **never expands** environment variables—it preserves the syntax:
 
 ```json
 // Source (Claude Code)

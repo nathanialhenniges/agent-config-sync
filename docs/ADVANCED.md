@@ -2,15 +2,14 @@
 
 Full reference for power users. For the quick tour see the [README](../README.md).
 
-This is a fork of [nicepkg/vsync](https://github.com/nicepkg/vsync); the underlying CLI is `vsync`
-(also exposed as `agent-config-sync`). Examples below use `vsync`.
+The CLI is `acs`. Examples below use `acs`.
 
 ---
 
-## Configuration: `.vsync.json`
+## Configuration: `.acs.json`
 
-- **Project-level:** `<project>/.vsync.json`
-- **User-level (global):** `~/.vsync.json`
+- **Project-level:** `<project>/.acs.json`
+- **User-level (global):** `~/.acs.json`
 
 ```json
 {
@@ -46,27 +45,27 @@ This is a fork of [nicepkg/vsync](https://github.com/nicepkg/vsync); the underly
 | `mcp` | MCP servers | all tools |
 | `agents` | Subagents | Claude/OpenCode; **not** Codex |
 | `commands` | Slash-commands / prompts | Claude/Cursor/OpenCode; **not** Codex |
-| `instructions` | `CLAUDE.md` ↔ `AGENTS.md` bridge | **fork addition** |
-| `settings` | Permissions / approval / sandbox | **fork addition** |
+| `instructions` | `CLAUDE.md` ↔ `AGENTS.md` bridge | Claude ↔ Codex |
+| `settings` | Permissions / approval / sandbox | Claude ↔ Codex |
 
-The interactive UI (just run `vsync`) writes this file for you, so you rarely edit it by hand.
+The interactive UI (just run `acs`) writes this file for you, so you rarely edit it by hand.
 
 ---
 
 ## CLI commands
 
 ```bash
-vsync                       # launch the interactive guided UI (no args)
-vsync init   [--user]       # create .vsync.json (interactive)
-vsync sync   [--user] [--dry-run] [--prune] [--yes]
-vsync plan   [--user]       # show the sync plan without executing
-vsync status [--user]       # show sync status
-vsync list   [skills|mcp] [--user]
-vsync clean  [name] [--user] [--from-source]
-vsync import <path> [--user]
+acs                       # launch the interactive guided UI (no args)
+acs init   [--user]       # create .acs.json (interactive)
+acs sync   [--user] [--dry-run] [--prune] [--yes]
+acs plan   [--user]       # show the sync plan without executing
+acs status [--user]       # show sync status
+acs list   [skills|mcp] [--user]
+acs clean  [name] [--user] [--from-source]
+acs import <path> [--user]
 ```
 
-- `--user` operates on global config (`~/.vsync.json`) and the tools' user-level dirs.
+- `--user` operates on global config (`~/.acs.json`) and the tools' user-level dirs.
 - `--dry-run` previews only. `--yes` skips confirmation (CI). `--prune` enables deletions (below).
 
 ---
@@ -76,18 +75,18 @@ vsync import <path> [--user]
 **Safe mode (default):** creates and updates, **never deletes**.
 
 ```bash
-vsync sync
+acs sync
 ```
 
 **Prune mode:** strict mirror — also **deletes** target items not present in the source.
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 ---
 
-## The two fork additions
+## Instructions & settings surfaces
 
 ### Instructions (`CLAUDE.md` ↔ `AGENTS.md`)
 `AGENTS.md` is treated as the canonical single source of truth (it's the Linux-Foundation
@@ -128,14 +127,14 @@ variables (it preserves the reference syntax).
 
 > **Claude MCP scopes:** Claude stores MCP servers in three places — user/local in `~/.claude.json`
 > (incl. per-project under `projects["<path>"].mcpServers`) and project-shared in `.mcp.json`.
-> This fork reads the local-scope `projects[...]` entries too, which upstream vsync misses.
+> `acs` reads the local-scope `projects[...]` entries too, which many tools miss.
 
 ---
 
 ## FAQ
 
 **Which tool should be the source?** Whichever you trust as your reference. You can switch
-direction in the UI, or re-run `vsync init`.
+direction in the UI, or re-run `acs init`.
 
 **Will it overwrite my configs?** Safe mode only creates/updates. You always see a preview first.
 Use `--prune` for strict mirroring.
@@ -143,10 +142,10 @@ Use `--prune` for strict mirroring.
 **Can it sync both directions?** Each run is source → targets, but the interactive UI lets you flip
 direction with one key.
 
-**Is `.vsync.json` safe to commit?** Yes — it holds tool names and preferences, no secrets. Keep MCP
+**Is `.acs.json` safe to commit?** Yes — it holds tool names and preferences, no secrets. Keep MCP
 secrets in environment variables / env files.
 
-**Project vs user level?** Project (`.vsync.json`, committed) for team config; user (`~/.vsync.json`)
+**Project vs user level?** Project (`.acs.json`, committed) for team config; user (`~/.acs.json`)
 for your personal global config across all projects.
 
 ---
@@ -155,7 +154,7 @@ for your personal global config across all projects.
 
 ```bash
 pnpm install
-pnpm --filter @nicepkg/vsync test       # run tests
-pnpm --filter @nicepkg/vsync typecheck
+pnpm --filter acs test       # run tests
+pnpm --filter acs typecheck
 pnpm build:cli                          # bundle to cli/dist/index.js
 ```

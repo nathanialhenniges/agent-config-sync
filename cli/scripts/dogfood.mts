@@ -12,7 +12,8 @@ import { syncExtraSurfaces } from "@src/core/extra-surfaces.js";
 const HOME = homedir();
 const SANDBOX = join(process.cwd(), "..", "dogfood-sandbox");
 
-const hr = (s: string) => console.log(`\n${"━".repeat(72)}\n${s}\n${"━".repeat(72)}`);
+const hr = (s: string) =>
+  console.log(`\n${"━".repeat(72)}\n${s}\n${"━".repeat(72)}`);
 
 async function cp(from: string, to: string) {
   try {
@@ -67,7 +68,11 @@ async function freshSandbox() {
   );
 }
 
-const userRun = (sourceTool: "codex" | "claude-code", target: "codex" | "claude-code", sync: Record<string, boolean>) =>
+const userRun = (
+  sourceTool: "codex" | "claude-code",
+  target: "codex" | "claude-code",
+  sync: Record<string, boolean>,
+) =>
   syncExtraSurfaces({
     sourceTool,
     targetTools: [target],
@@ -81,7 +86,10 @@ hr("DEMO A — settings: Codex → Claude Code");
 await freshSandbox();
 const a = await userRun("codex", "claude-code", { settings: true });
 console.log("\noutcomes:", JSON.stringify(a, null, 2));
-await show(join(SANDBOX, ".claude/settings.json"), "generated Claude settings.json");
+await show(
+  join(SANDBOX, ".claude/settings.json"),
+  "generated Claude settings.json",
+);
 
 // ─── Demo B: settings Claude → Codex (your real 28-entry allowlist) ──────────
 hr("DEMO B — settings: Claude Code → Codex");
@@ -95,7 +103,10 @@ await showCodexManagedKeys(join(SANDBOX, ".codex/config.toml"), "AFTER");
 hr("DEMO C — instructions: Codex → Claude Code");
 await freshSandbox();
 const c0 = await userRun("codex", "claude-code", { instructions: true });
-console.log("\nreal state (no instruction files):", JSON.stringify(c0, null, 2));
+console.log(
+  "\nreal state (no instruction files):",
+  JSON.stringify(c0, null, 2),
+);
 
 await writeFile(
   join(SANDBOX, ".codex/AGENTS.md"),

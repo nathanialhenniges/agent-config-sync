@@ -1,11 +1,11 @@
 ---
 title: 快速参考
-description: vsync 命令、选项和常用模式的快速参考指南和速查表。可复制粘贴的日常工作流示例。
+description: acs 命令、选项和常用模式的快速参考指南和速查表。可复制粘贴的日常工作流示例。
 ---
 
 # 快速参考
 
-vsync 命令和常用模式的快速参考指南和速查表。
+acs 命令和常用模式的快速参考指南和速查表。
 
 ## 命令概览
 
@@ -25,12 +25,12 @@ vsync 命令和常用模式的快速参考指南和速查表。
 
 ```bash
 # Project 层级设置
-vsync init
-vsync sync
+acs init
+acs sync
 
 # User 层级设置
-vsync init --user
-vsync sync --user
+acs init --user
+acs sync --user
 ```
 
 **[了解更多 →](/zh/docs/getting-started)**
@@ -42,30 +42,30 @@ vsync sync --user
 vim ~/.claude/skills/my-skill/SKILL.md
 
 # 2. 同步到目标
-vsync sync
+acs sync
 ```
 
 ### 同步前预览
 
 ```bash
 # 检查将要更改什么
-vsync plan
+acs plan
 
 # 或使用 dry-run
-vsync sync --dry-run
+acs sync --dry-run
 
 # 如果满意，应用
-vsync sync
+acs sync
 ```
 
 ### 清理旧配置
 
 ```bash
 # 安全: 仅从目标移除
-vsync clean skill/old-skill
+acs clean skill/old-skill
 
 # 严格镜像（删除额外项）
-vsync sync --prune
+acs sync --prune
 ```
 
 **[了解更多 →](/zh/docs/cli-commands#clean)**
@@ -75,7 +75,7 @@ vsync sync --prune
 ### Safe 模式（默认）
 
 ```bash
-vsync sync
+acs sync
 ```
 
 - ✅ 创建新项
@@ -87,7 +87,7 @@ vsync sync
 ### Prune 模式
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 - ✅ 创建新项
@@ -102,8 +102,8 @@ vsync sync --prune
 
 ```bash
 # 默认行为
-vsync init       # 创建 .vsync.json
-vsync sync       # 同步项目配置
+acs init       # 创建 .acs.json
+acs sync       # 同步项目配置
 ```
 
 **用于**: 团队配置、项目特定集成
@@ -112,8 +112,8 @@ vsync sync       # 同步项目配置
 
 ```bash
 # 添加 --user 标志
-vsync init --user    # 创建 ~/.vsync.json
-vsync sync --user    # 同步全局配置
+acs init --user    # 创建 ~/.acs.json
+acs sync --user    # 同步全局配置
 ```
 
 **用于**: 个人偏好、全局技能
@@ -126,84 +126,84 @@ vsync sync --user    # 同步全局配置
 
 ```bash
 # 项目配置
-vsync init
+acs init
 
 # 用户配置
-vsync init --user
+acs init --user
 ```
 
 ### sync
 
 ```bash
 # Safe 同步
-vsync sync
+acs sync
 
 # Prune 模式
-vsync sync --prune
+acs sync --prune
 
 # Dry run
-vsync sync --dry-run
+acs sync --dry-run
 
 # 用户级
-vsync sync --user
+acs sync --user
 
 # 跳过确认
-vsync sync -y
+acs sync -y
 ```
 
 ### plan
 
 ```bash
 # 预览更改
-vsync plan
+acs plan
 
 # 用户级计划
-vsync plan --user
+acs plan --user
 ```
 
 ### status
 
 ```bash
 # 检查同步状态
-vsync status
+acs status
 
 # 用户级状态
-vsync status --user
+acs status --user
 ```
 
 ### list
 
 ```bash
 # 列出所有
-vsync list
+acs list
 
 # 列出 skills
-vsync list skills
+acs list skills
 
 # 列出 MCP 服务器
-vsync list mcp
+acs list mcp
 
 # 用户级
-vsync list --user
+acs list --user
 ```
 
 ### clean
 
 ```bash
 # 从目标移除单个项
-vsync clean skill/old-skill
+acs clean skill/old-skill
 
 # 交互式选择
-vsync clean
+acs clean
 
 # 也从源删除（危险！）
-vsync clean skill/old-skill --from-source
+acs clean skill/old-skill --from-source
 
 # 用户级
-vsync clean --user
+acs clean --user
 
 # 跳过确认
-vsync clean skill/old-skill -y
+acs clean skill/old-skill -y
 ```
 
 **[了解更多 →](/zh/docs/cli-commands#clean)**
@@ -212,15 +212,15 @@ vsync clean skill/old-skill -y
 
 ```bash
 # 从另一个项目导入
-vsync import ../other-project
+acs import ../other-project
 
 # 导入到用户级
-vsync import ../other-project --user
+acs import ../other-project --user
 ```
 
 ## 配置文件快速参考
 
-### .vsync.json
+### .acs.json
 
 ```json
 {
@@ -280,13 +280,13 @@ vsync import ../other-project --user
 
 ```bash
 # 1. 提交配置到 git
-git add .vsync.json
-git commit -m "feat: add vsync config"
+git add .acs.json
+git commit -m "feat: add acs config"
 
 # 2. 团队成员克隆并同步
 git clone <repo>
 cd <repo>
-vsync sync
+acs sync
 ```
 
 ### CI/CD 集成
@@ -294,7 +294,7 @@ vsync sync
 ```bash
 # GitHub Actions
 - name: Sync configs
-  run: npx @nicepkg/vsync sync --yes
+  run: npx acs sync --yes
 ```
 
 **[了解更多 →](/zh/docs/advanced-features#cicd-integration)**
@@ -303,13 +303,13 @@ vsync sync
 
 ```bash
 # 1. 从旧项目导入
-vsync import ../old-project
+acs import ../old-project
 
 # 2. 查看计划
-vsync plan
+acs plan
 
 # 3. 同步到目标
-vsync sync
+acs sync
 ```
 
 **[了解更多 →](/zh/docs/faq#migration-questions)**
@@ -325,13 +325,13 @@ vsync sync
 
 ```bash
 # 一般帮助
-vsync --help
+acs --help
 
 # 命令帮助
-vsync sync --help
+acs sync --help
 
 # 版本
-vsync --version
+acs --version
 ```
 
 ## 常见问题
@@ -349,7 +349,7 @@ ls -la ~/.cursor/
 
 ```bash
 # 解决方案: 先初始化
-vsync init
+acs init
 ```
 
 ### 未检测到工具
@@ -357,7 +357,7 @@ vsync init
 ```bash
 # 解决方案: 创建工具目录
 mkdir -p ~/.cursor
-vsync init
+acs init
 ```
 
 **[更多故障排除 →](/zh/docs/faq#troubleshooting)**
@@ -365,7 +365,7 @@ vsync init
 ## 相关资源
 
 - **[快速开始](/zh/docs/getting-started)** - 详细安装指南
-- **[核心概念](/zh/docs/core-concepts)** - 理解 vsync
+- **[核心概念](/zh/docs/core-concepts)** - 理解 acs
 - **[CLI 命令](/zh/docs/cli-commands)** - 完整命令参考
 - **[配置指南](/zh/docs/configuration)** - 配置文件详情
 - **[高级功能](/zh/docs/advanced-features)** - Symlinks、性能

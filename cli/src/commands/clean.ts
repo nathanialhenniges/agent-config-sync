@@ -1,5 +1,5 @@
 /**
- * vsync clean command
+ * acs clean command
  * Remove items from target tools (and optionally from source)
  */
 

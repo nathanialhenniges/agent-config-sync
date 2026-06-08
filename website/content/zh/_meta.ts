@@ -35,11 +35,11 @@ export default {
       },
       changelog: {
         title: "更新日志",
-        href: "https://github.com/nicepkg/vsync/blob/main/CHANGELOG.md",
+        href: "https://github.com/B0llerwagen/agent-config-sync/blob/main/CHANGELOG.md",
       },
       release: {
         title: "发布",
-        href: `https://github.com/nicepkg/vsync/releases`,
+        href: `https://github.com/B0llerwagen/agent-config-sync/releases`,
       },
     },
   },

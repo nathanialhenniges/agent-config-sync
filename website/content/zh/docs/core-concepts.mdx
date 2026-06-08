@@ -1,19 +1,19 @@
 ---
 title: 核心概念
-description: 掌握 vsync 架构 - 学习同步模式（safe vs prune）、配置层级（project vs user）、manifest 系统、原子操作，以及如何安全地保留环境变量。
+description: 掌握 acs 架构 - 学习同步模式（safe vs prune）、配置层级（project vs user）、manifest 系统、原子操作，以及如何安全地保留环境变量。
 ---
 
 # 核心概念
 
-了解驱动 vsync 的基本概念。
+了解驱动 acs 的基本概念。
 
-## vsync 如何工作
+## acs 如何工作
 
-vsync 遵循简单但强大的工作流程：
+acs 遵循简单但强大的工作流程：
 
 ```mermaid
 flowchart TD
-    A[选择源工具<br/>您的配置源] --> B[vsync 读取配置<br/>Skills, MCP, Agents, Commands]
+    A[选择源工具<br/>您的配置源] --> B[acs 读取配置<br/>Skills, MCP, Agents, Commands]
     B --> C[与目标比较<br/>计算差异]
     C --> D[显示计划<br/>将要更改的内容]
     D --> E{您的批准}
@@ -29,7 +29,7 @@ flowchart TD
 
 ### 工作流程
 
-1. **读取源**：vsync 从您选择的源工具读取配置
+1. **读取源**：acs 从您选择的源工具读取配置
 2. **标准化**：将工具特定格式转换为统一数据模型
 3. **计算差异**：使用 3-way diff（源、目标、manifest）比较源和目标
 4. **生成计划**：创建详细的同步计划，显示所有操作
@@ -40,7 +40,7 @@ flowchart TD
 
 ## Source of Truth 概念
 
-vsync 使用**单向同步模型**：
+acs 使用**单向同步模型**：
 
 - **Source Tool（源工具）**：您的参考标准——您编辑配置的地方
 - **Target Tools（目标工具）**：它们从源同步——这里的更改将被覆盖
@@ -59,11 +59,11 @@ Claude Code (Source)  →  Cursor (Target)
 
 ## 配置层级
 
-vsync 支持两个配置层级：
+acs 支持两个配置层级：
 
 ### Project 层（默认）
 
-位置：`<project>/.vsync.json`
+位置：`<project>/.acs.json`
 
 **用于**：
 - 团队共享配置
@@ -71,13 +71,13 @@ vsync 支持两个配置层级：
 - 提交到版本控制
 
 ```bash
-vsync init       # 创建项目配置
-vsync sync       # 同步项目配置
+acs init       # 创建项目配置
+acs sync       # 同步项目配置
 ```
 
 ### User 层（全局）
 
-位置：`~/.vsync.json`
+位置：`~/.acs.json`
 
 **用于**：
 - 个人全局配置
@@ -85,13 +85,13 @@ vsync sync       # 同步项目配置
 - 不与团队共享
 
 ```bash
-vsync init --user    # 创建用户配置
-vsync sync --user    # 同步用户配置
+acs init --user    # 创建用户配置
+acs sync --user    # 同步用户配置
 ```
 
 ## 同步模式
 
-vsync 提供两种同步模式来处理不同场景：
+acs 提供两种同步模式来处理不同场景：
 
 ### Safe 模式（默认）
 
@@ -103,7 +103,7 @@ vsync 提供两种同步模式来处理不同场景：
 **何时使用**：日常同步、团队环境、希望保守行为时
 
 ```bash
-vsync sync
+acs sync
 ```
 
 **示例**：
@@ -124,7 +124,7 @@ vsync sync
 **何时使用**：清理旧配置、严格镜像、希望精确复制时
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 **示例**：
@@ -137,7 +137,7 @@ vsync sync --prune
 
 ## Manifest 系统
 
-vsync 使用 manifest 文件（`.vsync-cache/manifest.json`）来跟踪同步状态。
+acs 使用 manifest 文件（`.acs-cache/manifest.json`）来跟踪同步状态。
 
 ### Manifest 的作用
 
@@ -185,7 +185,7 @@ vsync 使用 manifest 文件（`.vsync-cache/manifest.json`）来跟踪同步状
 
 ## 环境变量保留
 
-vsync **从不展开**环境变量——它保留语法：
+acs **从不展开**环境变量——它保留语法：
 
 ```json
 // 源（Claude Code）

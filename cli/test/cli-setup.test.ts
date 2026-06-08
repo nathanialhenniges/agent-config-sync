@@ -28,7 +28,7 @@ describe("CLI Framework", () => {
     it("should set correct program name", () => {
       const program = createCLI();
 
-      expect(program.name()).toBe("vsync");
+      expect(program.name()).toBe("acs");
     });
 
     it("should set program description", () => {
@@ -103,7 +103,7 @@ describe("CLI Framework", () => {
       const program = createCLI();
       const helpText = program.helpInformation();
 
-      expect(helpText).toContain("vsync");
+      expect(helpText).toContain("acs");
       expect(helpText).toContain("Commands:");
     });
   });
@@ -114,7 +114,7 @@ describe("CLI Framework", () => {
 
       // Simulate error by parsing invalid args
       try {
-        await program.parseAsync(["node", "vsync", "nonexistent"], {
+        await program.parseAsync(["node", "acs", "nonexistent"], {
           from: "user",
         });
       } catch (error) {

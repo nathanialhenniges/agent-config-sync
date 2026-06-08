@@ -4,29 +4,26 @@
 
 ## Basic Info
 
-- **Project Name**: vsync
-- **Repo Name**: vsync
+- **Project Name**: acs
+- **Repo Name**: agent-config-sync
 - **Slogan (EN)**: One config. Many AI tools. Zero pain.
 - **Slogan (ZH)**: 一处配置，多个 AI 工具同步，不再折腾。
-- **Domain**: vsync.xiaominglab.com
+- **Domain**: acs.example.com
 
 ## GitHub
 
-- **Username**: nicepkg
-- **Repo**: https://github.com/nicepkg/vsync
+- **Username**: B0llerwagen
+- **Repo**: https://github.com/B0llerwagen/agent-config-sync
 
 ## Author
 
-- **Name**: Jinming Yang
-- **Website**: https://github.com/2214962083
-- **Email**: 2214962083@qq.com
+- **Name**: B0llerwagen
+- **Website**: https://github.com/B0llerwagen
+- **Email**: 
 
 ## Social Links (leave empty to hide)
 
-- **Twitter**: jinmingyang666
-- **Bilibili UID**: 83540912
-- **Douyin UID**: 79841360454
-- **Douyin Nickname**: 葬爱非主流小明
+- **Twitter**: 
 
 ## Theme Colors
 
@@ -35,7 +32,7 @@
 
 ## Notes
 
-vsync syncs AI coding tool configs using a single source of truth.
+acs syncs AI coding tool configs using a single source of truth.
 
 Core objects:
 

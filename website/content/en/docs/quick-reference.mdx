@@ -1,11 +1,11 @@
 ---
 title: Quick Reference
-description: Quick reference guide and cheat sheet for vsync commands, options, and common usage patterns. Copy-paste ready examples for daily workflows.
+description: Quick reference guide and cheat sheet for acs commands, options, and common usage patterns. Copy-paste ready examples for daily workflows.
 ---
 
 # Quick Reference
 
-Quick reference guide and cheat sheet for vsync commands and common patterns.
+Quick reference guide and cheat sheet for acs commands and common patterns.
 
 ## Commands Overview
 
@@ -25,12 +25,12 @@ Quick reference guide and cheat sheet for vsync commands and common patterns.
 
 ```bash
 # Project-level setup
-vsync init
-vsync sync
+acs init
+acs sync
 
 # User-level setup
-vsync init --user
-vsync sync --user
+acs init --user
+acs sync --user
 ```
 
 **[Learn more →](/en/docs/getting-started)**
@@ -42,30 +42,30 @@ vsync sync --user
 vim ~/.claude/skills/my-skill/SKILL.md
 
 # 2. Sync to targets
-vsync sync
+acs sync
 ```
 
 ### Preview Before Sync
 
 ```bash
 # Check what will change
-vsync plan
+acs plan
 
 # Or use dry-run
-vsync sync --dry-run
+acs sync --dry-run
 
 # If satisfied, apply
-vsync sync
+acs sync
 ```
 
 ### Cleanup Old Configs
 
 ```bash
 # Safe: Remove from targets only
-vsync clean skill/old-skill
+acs clean skill/old-skill
 
 # Strict mirroring (deletes extras)
-vsync sync --prune
+acs sync --prune
 ```
 
 **[Learn more →](/en/docs/cli-commands#clean)**
@@ -75,7 +75,7 @@ vsync sync --prune
 ### Safe Mode (Default)
 
 ```bash
-vsync sync
+acs sync
 ```
 
 - ✅ Creates new items
@@ -87,7 +87,7 @@ vsync sync
 ### Prune Mode
 
 ```bash
-vsync sync --prune
+acs sync --prune
 ```
 
 - ✅ Creates new items
@@ -102,8 +102,8 @@ vsync sync --prune
 
 ```bash
 # Default behavior
-vsync init       # Creates .vsync.json
-vsync sync       # Syncs project configs
+acs init       # Creates .acs.json
+acs sync       # Syncs project configs
 ```
 
 **Use for**: Team configs, project-specific integrations
@@ -112,8 +112,8 @@ vsync sync       # Syncs project configs
 
 ```bash
 # Add --user flag
-vsync init --user    # Creates ~/.vsync.json
-vsync sync --user    # Syncs global configs
+acs init --user    # Creates ~/.acs.json
+acs sync --user    # Syncs global configs
 ```
 
 **Use for**: Personal preferences, global skills
@@ -126,84 +126,84 @@ vsync sync --user    # Syncs global configs
 
 ```bash
 # Project config
-vsync init
+acs init
 
 # User config
-vsync init --user
+acs init --user
 ```
 
 ### sync
 
 ```bash
 # Safe sync
-vsync sync
+acs sync
 
 # Prune mode
-vsync sync --prune
+acs sync --prune
 
 # Dry run
-vsync sync --dry-run
+acs sync --dry-run
 
 # User-level
-vsync sync --user
+acs sync --user
 
 # Skip confirmation
-vsync sync -y
+acs sync -y
 ```
 
 ### plan
 
 ```bash
 # Preview changes
-vsync plan
+acs plan
 
 # User-level plan
-vsync plan --user
+acs plan --user
 ```
 
 ### status
 
 ```bash
 # Check sync status
-vsync status
+acs status
 
 # User-level status
-vsync status --user
+acs status --user
 ```
 
 ### list
 
 ```bash
 # List all
-vsync list
+acs list
 
 # List skills
-vsync list skills
+acs list skills
 
 # List MCP servers
-vsync list mcp
+acs list mcp
 
 # User-level
-vsync list --user
+acs list --user
 ```
 
 ### clean
 
 ```bash
 # Remove single item from targets
-vsync clean skill/old-skill
+acs clean skill/old-skill
 
 # Interactive selection
-vsync clean
+acs clean
 
 # Delete from source too (DANGEROUS!)
-vsync clean skill/old-skill --from-source
+acs clean skill/old-skill --from-source
 
 # User-level
-vsync clean --user
+acs clean --user
 
 # Skip confirmation
-vsync clean skill/old-skill -y
+acs clean skill/old-skill -y
 ```
 
 **[Learn more →](/en/docs/cli-commands#clean)**
@@ -212,15 +212,15 @@ vsync clean skill/old-skill -y
 
 ```bash
 # Import from another project
-vsync import ../other-project
+acs import ../other-project
 
 # Import to user-level
-vsync import ../other-project --user
+acs import ../other-project --user
 ```
 
 ## Config File Quick Reference
 
-### .vsync.json
+### .acs.json
 
 ```json
 {
@@ -280,13 +280,13 @@ vsync import ../other-project --user
 
 ```bash
 # 1. Commit config to git
-git add .vsync.json
-git commit -m "feat: add vsync config"
+git add .acs.json
+git commit -m "feat: add acs config"
 
 # 2. Team members clone and sync
 git clone <repo>
 cd <repo>
-vsync sync
+acs sync
 ```
 
 ### CI/CD Integration
@@ -294,7 +294,7 @@ vsync sync
 ```bash
 # GitHub Actions
 - name: Sync configs
-  run: npx @nicepkg/vsync sync --yes
+  run: npx acs sync --yes
 ```
 
 **[Learn more →](/en/docs/advanced-features#cicd-integration)**
@@ -303,13 +303,13 @@ vsync sync
 
 ```bash
 # 1. Import from old project
-vsync import ../old-project
+acs import ../old-project
 
 # 2. Review plan
-vsync plan
+acs plan
 
 # 3. Sync to targets
-vsync sync
+acs sync
 ```
 
 **[Learn more →](/en/docs/faq#migration-questions)**
@@ -325,13 +325,13 @@ vsync sync
 
 ```bash
 # General help
-vsync --help
+acs --help
 
 # Command help
-vsync sync --help
+acs sync --help
 
 # Version
-vsync --version
+acs --version
 ```
 
 ## Common Issues
@@ -349,7 +349,7 @@ ls -la ~/.cursor/
 
 ```bash
 # Solution: Initialize first
-vsync init
+acs init
 ```
 
 ### Tool Not Detected
@@ -357,7 +357,7 @@ vsync init
 ```bash
 # Solution: Create tool directory
 mkdir -p ~/.cursor
-vsync init
+acs init
 ```
 
 **[More troubleshooting →](/en/docs/faq#troubleshooting)**
@@ -365,7 +365,7 @@ vsync init
 ## Related Resources
 
 - **[Getting Started](/en/docs/getting-started)** - Detailed installation guide
-- **[Core Concepts](/en/docs/core-concepts)** - Understanding vsync
+- **[Core Concepts](/en/docs/core-concepts)** - Understanding acs
 - **[CLI Commands](/en/docs/cli-commands)** - Full command reference
 - **[Configuration](/en/docs/configuration)** - Config file details
 - **[Advanced Features](/en/docs/advanced-features)** - Symlinks, performance

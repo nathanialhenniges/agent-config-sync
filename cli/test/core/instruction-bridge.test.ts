@@ -26,7 +26,7 @@ describe("instruction-bridge", () => {
       expect(isImportOnly("@./AGENTS.md", "AGENTS.md")).toBe(true);
       expect(isImportOnly("\n\n@AGENTS.md\n\n", "AGENTS.md")).toBe(true);
       expect(
-        isImportOnly("<!-- managed by vsync -->\n@AGENTS.md\n", "AGENTS.md"),
+        isImportOnly("<!-- managed by acs -->\n@AGENTS.md\n", "AGENTS.md"),
       ).toBe(true);
     });
 

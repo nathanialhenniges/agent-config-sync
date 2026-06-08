@@ -1,5 +1,5 @@
 /**
- * vsync import command
+ * acs import command
  * Import configurations from another project
  */
 

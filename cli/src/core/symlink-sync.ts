@@ -19,7 +19,7 @@ import {
   access,
 } from "node:fs/promises";
 import { join, dirname, basename } from "node:path";
-import type { VSyncConfig } from "@src/types/config.js";
+import type { AcsConfig } from "@src/types/config.js";
 import {
   isSymlink,
   createSymlink,
@@ -52,10 +52,10 @@ export interface DirectoryBackupInfo {
 /**
  * Check if symlinks should be used based on configuration
  *
- * @param config - vsync configuration
+ * @param config - acs configuration
  * @returns True if symlinks should be used
  */
-export function shouldUseSymlinks(config: VSyncConfig): boolean {
+export function shouldUseSymlinks(config: AcsConfig): boolean {
   return config.use_symlinks_for_skills === true;
 }
 
@@ -199,7 +199,7 @@ export async function createDirectoryBackup(
   // Create backup directory in parent directory
   const parentDir = dirname(dirPath);
   const dirName = basename(dirPath);
-  const backupDirName = `.vsync-backup-${Date.now()}-${dirName}`;
+  const backupDirName = `.acs-backup-${Date.now()}-${dirName}`;
   const backupPath = join(parentDir, backupDirName);
 
   // Copy directory recursively

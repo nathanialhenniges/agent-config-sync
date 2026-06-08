@@ -1,6 +1,6 @@
 /**
- * Configuration type definitions for vsync
- * Defines the structure of .vsync.json
+ * Configuration type definitions for acs
+ * Defines the structure of .acs.json
  */
 
 import { z } from "zod";
@@ -14,7 +14,7 @@ export type SyncMode = "safe" | "prune";
 
 /**
  * Supported AI coding tools
- * These are the core adapters included with vsync.
+ * These are the core adapters included with acs.
  * Third-party adapters can register dynamically via registerAdapter()
  *
  * Note: This list must be kept in sync with registered core adapters.
@@ -24,8 +24,8 @@ export type ToolName = "claude-code" | "cursor" | "opencode" | "codex";
 
 /**
  * Configuration level
- * - project: Project-specific config (.vsync.json)
- * - user: Global user config (~/.vsync.json)
+ * - project: Project-specific config (.acs.json)
+ * - user: Global user config (~/.acs.json)
  */
 export type ConfigLevel = "project" | "user";
 
@@ -48,10 +48,10 @@ export interface SyncConfig {
 }
 
 /**
- * Main vsync configuration
- * Stored in .vsync.json (project) or ~/.vsync.json (user)
+ * Main acs configuration
+ * Stored in .acs.json (project) or ~/.acs.json (user)
  */
-export interface VSyncConfig {
+export interface AcsConfig {
   /** JSON schema URL (optional) */
   $schema?: string;
   /** Config version */
@@ -75,7 +75,7 @@ export interface VSyncConfig {
   use_symlinks_for_skills?: boolean;
   /**
    * User interface language preference
-   * Only applicable for user-level config (~/.vsync.json)
+   * Only applicable for user-level config (~/.acs.json)
    * Defaults to system language if not set
    * @since v1.2
    */
@@ -193,7 +193,7 @@ export function createUserConfigSchema(validTools: string[]) {
  * Create complete config schema
  * Uses union to support both project-level and user-level configs
  */
-export function createVSyncConfigSchema(validTools: string[]) {
+export function createAcsConfigSchema(validTools: string[]) {
   return z.union([
     createProjectConfigSchema(validTools),
     createUserConfigSchema(validTools),

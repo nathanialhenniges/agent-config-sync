@@ -16,7 +16,7 @@ describe("CLI Entry Point", () => {
   });
 
   it("detects main module with relative argv path", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vsync-index-"));
+    const dir = await mkdtemp(join(tmpdir(), "acs-index-"));
     const filePath = join(dir, "index.js");
     await writeFile(filePath, "console.log('test');");
 
@@ -30,7 +30,7 @@ describe("CLI Entry Point", () => {
   });
 
   it("detects main module when argv is a symlink", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "vsync-index-"));
+    const dir = await mkdtemp(join(tmpdir(), "acs-index-"));
     const filePath = join(dir, "index.js");
     const linkPath = join(dir, "index-link.js");
     await writeFile(filePath, "console.log('test');");

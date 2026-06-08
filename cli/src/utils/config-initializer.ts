@@ -16,7 +16,7 @@ import {
   saveConfig,
   type RequiredConfigField,
 } from "@src/core/config-manager.js";
-import type { VSyncConfig } from "@src/types/config.js";
+import type { AcsConfig } from "@src/types/config.js";
 import {
   detectSystemLanguage,
   setLanguage,
@@ -64,13 +64,13 @@ export async function ensureLanguageConfig(): Promise<Language> {
     existingConfig.language = language;
     await saveConfig(existingConfig, "user", homedir());
   } catch {
-    const minimalConfig: VSyncConfig = {
+    const minimalConfig: AcsConfig = {
       version: "1.0.0",
       level: "user",
       language,
     };
     await saveConfig(minimalConfig, "user", homedir());
-    console.log(chalk.gray(`\n✓ Language preference saved to ~/.vsync.json\n`));
+    console.log(chalk.gray(`\n✓ Language preference saved to ~/.acs.json\n`));
   }
 
   await setLanguage(language);
@@ -89,7 +89,7 @@ export async function ensureConfig(
   projectDir: string,
   isUserLevel: boolean,
   options?: EnsureConfigOptions,
-): Promise<VSyncConfig> {
+): Promise<AcsConfig> {
   await ensureLanguageConfig();
 
   const level = isUserLevel ? "user" : "project";
@@ -128,7 +128,7 @@ export async function ensureConfig(
     ]);
 
     if (!shouldInit) {
-      console.log(chalk.gray("\n💡 Run 'vsync init' later.\n"));
+      console.log(chalk.gray("\n💡 Run 'acs init' later.\n"));
       process.exit(0);
     }
 
@@ -152,7 +152,7 @@ export async function ensureConfig(
       ]);
 
       if (!shouldInit) {
-        console.log(chalk.gray("\n💡 Run 'vsync init' later.\n"));
+        console.log(chalk.gray("\n💡 Run 'acs init' later.\n"));
         process.exit(0);
       }
 
@@ -166,8 +166,8 @@ export async function ensureConfig(
 async function runInitFlow(
   projectDir: string,
   isUserLevel: boolean,
-): Promise<VSyncConfig> {
-  console.log(chalk.bold("\n🚀 Let's set up vsync!\n"));
+): Promise<AcsConfig> {
+  console.log(chalk.bold("\n🚀 Let's set up acs!\n"));
 
   const {
     detectTools,

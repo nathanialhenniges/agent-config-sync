@@ -130,8 +130,8 @@ logs/
 **/.vitepress/.temp
 MARKETING.md
 # ====================
-# vsync
+# acs
 # ====================
-.vsync.json
-.vsync-cache/
+.acs.json
+.acs-cache/
 .opencode/

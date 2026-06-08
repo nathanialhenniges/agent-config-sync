@@ -1,5 +1,5 @@
 /**
- * vsync plan command
+ * acs plan command
  * Show sync plan without executing
  */
 
