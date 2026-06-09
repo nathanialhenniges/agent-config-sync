@@ -1,3 +1,8 @@
+## <small>1.2.2 (2026-06-09)</small>
+
+* fix(cli): report the CLI version, not the monorepo root version (#6) ([269305c](https://github.com/B0llerwagen/agent-config-sync/commit/269305c)), closes [#6](https://github.com/B0llerwagen/agent-config-sync/issues/6)
+* ci: drop windows from test matrix, remove dead preview workflow (#5) ([e52e179](https://github.com/B0llerwagen/agent-config-sync/commit/e52e179)), closes [#5](https://github.com/B0llerwagen/agent-config-sync/issues/5)
+
 ## <small>1.2.1 (2026-06-09)</small>
 
 * docs: delete legacy Chinese specs (prd.md, ai-tools.md) and repoint refs ([9fcf661](https://github.com/B0llerwagen/agent-config-sync/commit/9fcf661))
