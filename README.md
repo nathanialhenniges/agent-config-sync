@@ -87,7 +87,7 @@ acs only writes the surfaces a tool actually understands — unsupported ones ar
 | `acs init` | Detect tools & create `.acs.json` |
 | `acs sync` | Sync source → targets · `--dry-run` `--prune` `--yes` |
 | `acs plan` | Show the diff/plan without applying |
-| `acs status` | Sync status + drift per tool |
+| `acs status` | Sync status + drift per tool · `--json` `--exit-code` (CI drift gate) |
 | `acs list [skills\|mcp]` | List synced items |
 | `acs import <path>` | Import config from another project |
 | `acs clean <name>` | Remove a synced item from targets |

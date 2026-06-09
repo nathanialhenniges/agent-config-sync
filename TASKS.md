@@ -1025,7 +1025,7 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 
 **④ Scriptable diff contract**
 
-- [ ] `status --json` + stable CI exit codes
+- [x] `status --json` + stable CI exit codes — `buildStatusReport()` serializes the existing 3-way diff (per-tool create/update/delete + summary + `inSync`); `--exit-code` exits 1 on drift. stdout stays clean JSON (spinners suppressed)
 - [ ] Exportable/replayable plan artifact (JSON in/out)
 - [ ] Declarative `include`/`exclude` filters at config level
 - [ ] Aggregate all target failures (wire up the existing unused `ParallelSyncOrchestrator`)

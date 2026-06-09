@@ -10,8 +10,9 @@ import chalk from "chalk";
 import { Command } from "commander";
 import ora from "ora";
 import { loadManifest, getManifestPath } from "@src/core/manifest-manager.js";
-import type { AcsConfig } from "@src/types/config.js";
-import type { Manifest } from "@src/types/manifest.js";
+import type { AcsConfig, ConfigLevel } from "@src/types/config.js";
+import type { Manifest, ItemType } from "@src/types/manifest.js";
+import type { SyncPlan } from "@src/types/plan.js";
 import { ensureConfig } from "@src/utils/config-initializer.js";
 import { t } from "@src/utils/i18n.js";
 import { readSourceConfig, calculateSyncDiff } from "./sync.js";
@@ -35,6 +36,82 @@ export interface StatusData {
   skillCount: number;
   mcpCount: number;
   pendingChanges: boolean;
+}
+
+/** One target tool's pending operations in a status report. */
+export interface ToolDrift {
+  inSync: boolean;
+  create: { itemType: ItemType; name: string }[];
+  update: { itemType: ItemType; name: string }[];
+  delete: { itemType: ItemType; name: string }[];
+}
+
+/**
+ * Machine-readable status report — the stable contract emitted by
+ * `acs status --json`. `inSync` is true iff no target has any pending
+ * create/update/delete operation.
+ */
+export interface StatusReport {
+  level: ConfigLevel;
+  source: string;
+  targets: string[];
+  inSync: boolean;
+  lastSynced: string | null;
+  summary: { create: number; update: number; delete: number };
+  tools: Record<string, ToolDrift>;
+}
+
+/**
+ * Build a machine-readable status report from a computed sync plan.
+ *
+ * @param config - resolved acs configuration
+ * @param manifest - current manifest (for `lastSynced`)
+ * @param plan - sync plan produced by `calculateSyncDiff`
+ */
+export function buildStatusReport(
+  config: AcsConfig,
+  manifest: Manifest,
+  plan: SyncPlan,
+): StatusReport {
+  const tools: Record<string, ToolDrift> = {};
+  let create = 0;
+  let update = 0;
+  let del = 0;
+
+  for (const tool of config.target_tools ?? []) {
+    const diff = plan.diffs[tool];
+    const c = (diff?.toCreate ?? []).map((o) => ({
+      itemType: o.itemType,
+      name: o.name,
+    }));
+    const u = (diff?.toUpdate ?? []).map((o) => ({
+      itemType: o.itemType,
+      name: o.name,
+    }));
+    const d = (diff?.toDelete ?? []).map((o) => ({
+      itemType: o.itemType,
+      name: o.name,
+    }));
+    create += c.length;
+    update += u.length;
+    del += d.length;
+    tools[tool] = {
+      inSync: c.length + u.length + d.length === 0,
+      create: c,
+      update: u,
+      delete: d,
+    };
+  }
+
+  return {
+    level: config.level,
+    source: config.source_tool ?? "",
+    targets: config.target_tools ?? [],
+    inSync: create + update + del === 0,
+    lastSynced: manifest.last_synced || null,
+    summary: { create, update, delete: del },
+    tools,
+  };
 }
 
 /**
@@ -177,17 +254,25 @@ export function formatStatus(data: StatusData): string {
  *
  * @param options - Command options
  */
-async function statusCommand(options: { user?: boolean }): Promise<void> {
+async function statusCommand(options: {
+  user?: boolean;
+  json?: boolean;
+  exitCode?: boolean;
+}): Promise<void> {
+  // In JSON mode keep stdout clean (only the report) — suppress spinners.
+  const quiet = options.json ?? false;
   try {
     const projectDir = options.user ? process.env.HOME || cwd() : cwd();
 
     // Load configuration (with auto-init if needed)
-    const spinner = ora(t("commands.status.loadingConfig")).start();
+    const spinner = quiet
+      ? undefined
+      : ora(t("commands.status.loadingConfig")).start();
     const config = await ensureConfig(projectDir, options.user || false, {
-      spinner,
+      ...(spinner ? { spinner } : {}),
       requireFields: ["source_tool", "target_tools", "sync_config"],
     });
-    spinner.succeed(t("commands.status.configLoaded"));
+    if (spinner) spinner.succeed(t("commands.status.configLoaded"));
     // Config fields are guaranteed by ensureConfig validation
 
     // Load manifest
@@ -199,7 +284,9 @@ async function statusCommand(options: { user?: boolean }): Promise<void> {
     const mcpCount = items.filter((item) => item.type === "mcp").length;
 
     // Check for pending changes
-    const checkSpinner = ora(t("commands.status.checkingChanges")).start();
+    const checkSpinner = quiet
+      ? undefined
+      : ora(t("commands.status.checkingChanges")).start();
     const sourceData = await readSourceConfig(
       config.source_tool!,
       projectDir,
@@ -215,31 +302,36 @@ async function statusCommand(options: { user?: boolean }): Promise<void> {
       projectDir,
       config.level,
     );
+    if (checkSpinner) checkSpinner.stop();
 
-    const hasChanges = Object.values(plan.diffs).some(
-      (diff) =>
-        diff &&
-        (diff.toCreate.length > 0 ||
-          diff.toUpdate.length > 0 ||
-          diff.toDelete.length > 0),
-    );
-    checkSpinner.stop();
+    const report = buildStatusReport(config, manifest, plan);
 
-    // Display status
-    const status = formatStatus({
-      config,
-      manifest,
-      skillCount,
-      mcpCount,
-      pendingChanges: hasChanges,
-    });
+    if (options.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(
+        formatStatus({
+          config,
+          manifest,
+          skillCount,
+          mcpCount,
+          pendingChanges: !report.inSync,
+        }),
+      );
+    }
 
-    console.log(status);
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error(chalk.red(`\n❌ ${t("common.error")}: ${error.message}\n`));
+    // Opt-in CI gate: non-zero exit when any target is out of sync.
+    if (options.exitCode && !report.inSync) {
       process.exit(1);
     }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (options.json) {
+      console.log(JSON.stringify({ error: message }));
+    } else {
+      console.error(chalk.red(`\n❌ ${t("common.error")}: ${message}\n`));
+    }
+    process.exit(1);
   }
 }
 
@@ -249,6 +341,11 @@ export function createStatusCommand(): Command {
   command
     .description(t("commands.status.description"))
     .option("--user", t("commands.status.userLevelOption"))
+    .option("--json", "Output a machine-readable JSON report")
+    .option(
+      "--exit-code",
+      "Exit with code 1 if any target is out of sync (CI drift gate)",
+    )
     .action(async (options) => {
       await statusCommand(options);
     });

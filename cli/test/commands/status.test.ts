@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { formatStatus } from "@src/commands/status.js";
+import { formatStatus, buildStatusReport } from "@src/commands/status.js";
 import type { AcsConfig } from "@src/types/config.js";
 import type { Manifest } from "@src/types/manifest.js";
+import type { SyncPlan } from "@src/types/plan.js";
 
 // Cross-platform test home
 const TEST_HOME =
@@ -253,6 +254,82 @@ describe("Status Command", () => {
       });
 
       expect(output).toMatch(/2 hour.*ago/);
+    });
+  });
+
+  describe("buildStatusReport", () => {
+    const emptyDiff = (tool: string) => ({
+      tool,
+      toCreate: [],
+      toUpdate: [],
+      toDelete: [],
+      toSkip: [],
+    });
+
+    it("reports inSync when no target has pending operations", () => {
+      const plan: SyncPlan = {
+        source: "claude-code",
+        mode: "safe",
+        diffs: {
+          cursor: emptyDiff("cursor"),
+          opencode: emptyDiff("opencode"),
+        },
+      } as unknown as SyncPlan;
+
+      const report = buildStatusReport(sampleConfig, sampleManifest, plan);
+
+      expect(report.inSync).toBe(true);
+      expect(report.summary).toEqual({ create: 0, update: 0, delete: 0 });
+      expect(report.tools.cursor!.inSync).toBe(true);
+      expect(report.source).toBe("claude-code");
+      expect(report.targets).toEqual(["cursor", "opencode"]);
+      expect(report.lastSynced).toBe("2026-01-24T10:30:00.000Z");
+    });
+
+    it("aggregates per-tool drift and a summary when out of sync", () => {
+      const plan: SyncPlan = {
+        source: "claude-code",
+        mode: "safe",
+        diffs: {
+          cursor: {
+            tool: "cursor",
+            toCreate: [
+              {
+                type: "create",
+                itemType: "mcp",
+                name: "context7",
+                reason: "x",
+              },
+            ],
+            toUpdate: [],
+            toDelete: [],
+            toSkip: [],
+          },
+          opencode: emptyDiff("opencode"),
+        },
+      } as unknown as SyncPlan;
+
+      const report = buildStatusReport(sampleConfig, sampleManifest, plan);
+
+      expect(report.inSync).toBe(false);
+      expect(report.summary.create).toBe(1);
+      expect(report.tools.cursor!.inSync).toBe(false);
+      expect(report.tools.cursor!.create).toEqual([
+        { itemType: "mcp", name: "context7" },
+      ]);
+      expect(report.tools.opencode!.inSync).toBe(true);
+    });
+
+    it("treats a missing diff for a target as in-sync (no ops)", () => {
+      const plan: SyncPlan = {
+        source: "claude-code",
+        mode: "safe",
+        diffs: { cursor: emptyDiff("cursor") },
+      } as unknown as SyncPlan;
+
+      const report = buildStatusReport(sampleConfig, sampleManifest, plan);
+      expect(report.tools.opencode!.inSync).toBe(true);
+      expect(report.inSync).toBe(true);
     });
   });
 });

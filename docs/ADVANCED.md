@@ -174,6 +174,12 @@ secrets in environment variables / env files.
 **Project vs user level?** Project (`.acs.json`, committed) for team config; user (`~/.acs.json`)
 for your personal global config across all projects.
 
+**Can I gate CI on config drift?** Yes — `acs status --json` prints a machine-readable report
+(`inSync`, a `summary`, and per-tool `create`/`update`/`delete` lists) on stdout, and
+`acs status --exit-code` exits `1` when any target is out of sync (`0` when clean). Combine them:
+`acs status --json --exit-code | jq .summary` fails the job and shows what drifted. `--json`
+suppresses spinners so stdout stays pure JSON.
+
 ---
 
 ## Development
