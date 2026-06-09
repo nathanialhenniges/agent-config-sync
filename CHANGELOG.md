@@ -1,3 +1,7 @@
+## 1.8.0 (2026-06-09)
+
+* feat(sync): plan export/replay, declarative filters, parallel multi-target exec (#13) ([490df9e](https://github.com/B0llerwagen/agent-config-sync/commit/490df9e)), closes [#13](https://github.com/B0llerwagen/agent-config-sync/issues/13)
+
 ## 1.7.0 (2026-06-09)
 
 * feat: doctor --fix, symlink health guard, and instruction/settings conflict-surface (#12) ([6a89ffe](https://github.com/B0llerwagen/agent-config-sync/commit/6a89ffe)), closes [#12](https://github.com/B0llerwagen/agent-config-sync/issues/12)
