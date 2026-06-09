@@ -59,6 +59,12 @@ import {
 } from "@src/utils/errors.js";
 import { t } from "@src/utils/i18n.js";
 import {
+  acquireLock,
+  getSyncLockPath,
+  LockError,
+  type LockHandle,
+} from "@src/utils/lockfile.js";
+import {
   debug,
   debugError,
   debugObject,
@@ -936,7 +942,27 @@ export async function syncCommand(options: {
   yes?: boolean;
 }): Promise<void> {
   const endTiming = debugTiming("sync command");
+  const projectDir = options.user ? process.env.HOME || cwd() : cwd();
 
+  // Serialize writing runs per project so a git-hook-triggered sync and a
+  // manual one can't interleave and corrupt the manifest. Dry-runs are
+  // read-only, so they skip the lock.
+  let lock: LockHandle | undefined;
+  if (!options.dryRun) {
+    try {
+      lock = await acquireLock(getSyncLockPath(projectDir));
+    } catch (error) {
+      endTiming();
+      SyncUI.showError(
+        error instanceof LockError
+          ? error.message
+          : `${t("common.error")}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      process.exit(1);
+    }
+  }
+
+  let exitCode = 0;
   try {
     // Phase 1: Prepare sync context (config, source data, manifest)
     const context = await prepareSyncContext(options);
@@ -1008,18 +1034,22 @@ export async function syncCommand(options: {
       }
     }
 
-    endTiming();
-
     if (!allSuccess) {
-      process.exit(1);
+      exitCode = 1;
     }
   } catch (error) {
     debugError("Sync command failed", error);
-    endTiming();
     if (error instanceof Error) {
       SyncUI.showError(`${t("common.error")}: ${error.message}`);
-      process.exit(1);
     }
+    exitCode = 1;
+  } finally {
+    if (lock) await lock.release();
+    endTiming();
+  }
+
+  if (exitCode !== 0) {
+    process.exit(exitCode);
   }
 }
 

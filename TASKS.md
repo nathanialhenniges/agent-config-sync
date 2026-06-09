@@ -1015,7 +1015,7 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 **② Transactional safety**
 
 - [ ] Manifest-snapshot rollback (crash consistency) — include manifest in the backup transaction
-- [ ] Project-scoped lockfile to prevent overlapping sync runs corrupting the manifest
+- [x] Project-scoped lockfile to prevent overlapping sync runs corrupting the manifest — `utils/lockfile.ts` (atomic `wx` create, PID-liveness + age stale-recovery), acquired/released around `syncCommand` (writing runs only)
 - [ ] Symlink target-health guard (gitignored / cross-device / Windows capability)
 
 **③ Reconciliation**

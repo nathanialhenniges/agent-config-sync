@@ -160,6 +160,11 @@ direction in the UI, or re-run `acs init`.
 **Will it overwrite my configs?** Safe mode only creates/updates. You always see a preview first.
 Use `--prune` for strict mirroring.
 
+**What if two syncs run at once?** A writing run takes a per-project lock (under
+`~/.acs/cache/<hash>/sync.lock`), so a git-hook-triggered sync and a manual one can't interleave and
+corrupt the manifest — the second run reports the holder and exits. A crashed run's lock is
+auto-reclaimed (dead-PID / age check). Dry-runs are read-only and never lock.
+
 **Can it sync both directions?** Each run is source → targets, but the interactive UI lets you flip
 direction with one key.
 
