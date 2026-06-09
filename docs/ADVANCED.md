@@ -187,6 +187,29 @@ for your personal global config across all projects.
 `acs status --json --exit-code | jq .summary` fails the job and shows what drifted. `--json`
 suppresses spinners so stdout stays pure JSON.
 
+**Can I review a plan, then apply exactly that?** Yes — `acs plan --json > plan.json` exports the
+computed plan, and `acs sync --plan-file plan.json` replays *exactly* those operations without
+recomputing the diff. If the source changed since the plan was captured, acs refuses (a stale-plan
+guard) unless you pass `--force`. Great for approve-then-apply CI workflows.
+
+**Can I sync only some items?** Add a `filters` block to `.acs.json` with per-surface `include` /
+`exclude` name globs (`*` and `?` wildcards). Items not matching `include` (when set), or matching
+`exclude`, are **neither synced nor pruned** — acs leaves them alone. Applied on every entry point
+(plan / sync / status):
+
+```jsonc
+{
+  "filters": {
+    "skills":   { "include": ["team-*"] },     // only sync team-* skills
+    "commands": { "exclude": ["*-wip", "scratch"] } // never sync/prune these
+  }
+}
+```
+
+**How are multiple targets synced?** Concurrently. Each target backs up, syncs, and rolls back
+**independently**, so one target's failure never aborts the others and **every** failure is
+reported (not just the first).
+
 ---
 
 ## Development

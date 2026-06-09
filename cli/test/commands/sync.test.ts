@@ -178,6 +178,32 @@ describe("Sync Command", () => {
       expect(plan.diffs.cursor).toBeDefined();
     });
 
+    it("honors declarative include/exclude filters in the plan", async () => {
+      const plan = await calculateSyncDiff(
+        {
+          skills: [
+            { name: "keep", content: "x", hash: "h1" },
+            { name: "drop-wip", content: "y", hash: "h2" },
+          ],
+          mcpServers: [],
+          agents: [],
+          commands: [],
+        },
+        "claude-code",
+        ["cursor"],
+        { version: "1.0.0", last_synced: "", items: {} },
+        "safe",
+        { skills: true, mcp: false, agents: false, commands: false },
+        "/project",
+        "project",
+        { skills: { exclude: ["*-wip"] } },
+      );
+
+      const created = plan.diffs.cursor!.toCreate.map((o) => o.name);
+      expect(created).toContain("keep");
+      expect(created).not.toContain("drop-wip");
+    });
+
     it("should execute sync operations for safe mode", async () => {
       const plan = {
         source_tool: "claude-code" as ToolName,
@@ -215,6 +241,78 @@ describe("Sync Command", () => {
       );
 
       expect(result.cursor?.success).toBe(true);
+    });
+
+    it("reports per-target results on partial failure without aborting others", async () => {
+      // `.cursor` is a FILE, so cursor's writes fail; `.codex` is a real dir and succeeds.
+      mockFs.restore();
+      mockFs({
+        [TEST_PROJECT]: {
+          ".cursor": "not a directory",
+          ".codex": {},
+        },
+      });
+
+      const plan = {
+        source_tool: "claude-code" as ToolName,
+        diffs: {
+          cursor: {
+            tool: "cursor" as const,
+            toCreate: [
+              {
+                type: "create" as const,
+                itemType: "mcp" as const,
+                name: "postgres",
+                description: "",
+              },
+            ],
+            toUpdate: [],
+            toDelete: [],
+            toSkip: [],
+          },
+          codex: {
+            tool: "codex" as const,
+            toCreate: [
+              {
+                type: "create" as const,
+                itemType: "mcp" as const,
+                name: "postgres",
+                description: "",
+              },
+            ],
+            toUpdate: [],
+            toDelete: [],
+            toSkip: [],
+          },
+        },
+        timestamp: new Date().toISOString(),
+      };
+
+      const sourceData = {
+        skills: [],
+        mcpServers: [
+          {
+            name: "postgres",
+            type: "stdio" as const,
+            command: "npx",
+            hash: "h",
+          },
+        ],
+        agents: [],
+        commands: [],
+      };
+
+      // Must NOT throw on the first failure; both targets are reported.
+      const results = await executeSyncPlan(
+        plan,
+        sourceData,
+        TEST_PROJECT,
+        "project",
+      );
+
+      expect(results.codex?.success).toBe(true); // succeeded target kept
+      expect(results.cursor?.success).toBe(false); // failed target reported
+      expect((results.cursor?.errors.length ?? 0) > 0).toBe(true);
     });
   });
 

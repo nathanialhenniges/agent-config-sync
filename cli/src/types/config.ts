@@ -89,6 +89,24 @@ export interface AcsConfig {
    * @since v1.2
    */
   modules?: string[];
+  /**
+   * Optional per-surface include/exclude name globs (`*` / `?` wildcards).
+   * When `include` is set, only matching items sync; items matching `exclude`
+   * are neither synced nor pruned. Applied on every entry point (plan/sync/
+   * status). @since v1.2
+   */
+  filters?: {
+    skills?: SurfaceFilter;
+    mcp?: SurfaceFilter;
+    agents?: SurfaceFilter;
+    commands?: SurfaceFilter;
+  };
+}
+
+/** Per-surface include/exclude globs (matched against item names). */
+export interface SurfaceFilter {
+  include?: string[];
+  exclude?: string[];
 }
 
 /**
@@ -118,6 +136,14 @@ const SyncConfigSchema = z
     },
   );
 
+// Per-surface include/exclude filter schema
+const SurfaceFilterSchema = z
+  .object({
+    include: z.array(z.string()).optional(),
+    exclude: z.array(z.string()).optional(),
+  })
+  .optional();
+
 // Base config fields (common to all configs)
 const BaseConfigSchema = z.object({
   $schema: z.string().optional(),
@@ -129,6 +155,14 @@ const BaseConfigSchema = z.object({
   // throwing, so it is accepted and ignored.
   language: z.unknown().optional(),
   modules: z.array(z.string()).optional(),
+  filters: z
+    .object({
+      skills: SurfaceFilterSchema,
+      mcp: SurfaceFilterSchema,
+      agents: SurfaceFilterSchema,
+      commands: SurfaceFilterSchema,
+    })
+    .optional(),
 });
 
 /**

@@ -12,6 +12,7 @@ import {
   syncExtraSurfaces,
   type SurfaceOutcome,
 } from "@src/core/extra-surfaces.js";
+import { applyItemFilter } from "@src/core/item-filter.js";
 import {
   loadManifest,
   saveManifest,
@@ -20,28 +21,25 @@ import {
   updateAfterDelete,
 } from "@src/core/manifest-manager.js";
 import { syncModuleInstructions } from "@src/core/module-sync.js";
-import { generatePlan, validatePlan } from "@src/core/planner.js";
 import {
-  createBackup,
-  restoreBackup,
-  cleanupBackup,
-} from "@src/core/rollback.js";
-import type { BackupInfo } from "@src/core/rollback.js";
+  ParallelSyncOrchestrator,
+  type TargetSyncConfig,
+} from "@src/core/parallel-sync.js";
+import { loadPlanFile, findStaleOperations } from "@src/core/plan-file.js";
+import { generatePlan, validatePlan } from "@src/core/planner.js";
 import {
   shouldUseSymlinks,
   setupSymlinkWithBackup,
   cleanupDirectoryBackup,
 } from "@src/core/symlink-sync.js";
 import type { DirectoryBackupInfo } from "@src/core/symlink-sync.js";
-import {
-  SyncExecutor,
-  SourceData as SourceDataClass,
-} from "@src/core/sync-executor.js";
+import { SourceData as SourceDataClass } from "@src/core/sync-executor.js";
 import type {
   ConfigLevel,
   SyncMode,
   ToolName,
   AcsConfig,
+  SurfaceFilter,
 } from "@src/types/config.js";
 import type { Manifest, ItemType } from "@src/types/manifest.js";
 import type {
@@ -374,6 +372,7 @@ export async function calculateSyncDiff(
   syncConfig: AcsConfig["sync_config"],
   projectDir: string,
   level: ConfigLevel,
+  filters?: AcsConfig["filters"],
 ): Promise<SyncPlan> {
   const targetData = await readTargetConfigs(
     targetTools,
@@ -382,24 +381,60 @@ export async function calculateSyncDiff(
     mode,
   );
 
-  // Filter source data based on sync_config
-  // Only include items that are enabled in configuration
+  // Per-surface filter applied symmetrically to source AND target lists, so an
+  // excluded item is neither created/updated nor pruned (left untouched).
+  const filterTargets = <T extends { name: string }>(
+    map: Record<string, T[]>,
+    f?: SurfaceFilter,
+  ): Record<string, T[]> =>
+    Object.fromEntries(
+      Object.entries(map).map(([tool, items]) => [
+        tool,
+        applyItemFilter(items, f),
+      ]),
+    );
+
+  // Filter source data based on sync_config (only enabled surfaces) and then by
+  // the declarative include/exclude filters.
   const plan = generatePlan({
-    sourceSkills: syncConfig?.skills ? sourceData.skills : [],
-    sourceMCPServers: syncConfig?.mcp ? sourceData.mcpServers : [],
-    sourceAgents: syncConfig?.agents ? sourceData.agents : [],
-    sourceCommands: syncConfig?.commands ? sourceData.commands : [],
-    targetSkills: Object.fromEntries(
-      Object.entries(targetData).map(([tool, data]) => [tool, data.skills]),
+    sourceSkills: syncConfig?.skills
+      ? applyItemFilter(sourceData.skills, filters?.skills)
+      : [],
+    sourceMCPServers: syncConfig?.mcp
+      ? applyItemFilter(sourceData.mcpServers, filters?.mcp)
+      : [],
+    sourceAgents: syncConfig?.agents
+      ? applyItemFilter(sourceData.agents, filters?.agents)
+      : [],
+    sourceCommands: syncConfig?.commands
+      ? applyItemFilter(sourceData.commands, filters?.commands)
+      : [],
+    targetSkills: filterTargets(
+      Object.fromEntries(
+        Object.entries(targetData).map(([tool, data]) => [tool, data.skills]),
+      ),
+      filters?.skills,
     ),
-    targetMCPServers: Object.fromEntries(
-      Object.entries(targetData).map(([tool, data]) => [tool, data.mcpServers]),
+    targetMCPServers: filterTargets(
+      Object.fromEntries(
+        Object.entries(targetData).map(([tool, data]) => [
+          tool,
+          data.mcpServers,
+        ]),
+      ),
+      filters?.mcp,
     ),
-    targetAgents: Object.fromEntries(
-      Object.entries(targetData).map(([tool, data]) => [tool, data.agents]),
+    targetAgents: filterTargets(
+      Object.fromEntries(
+        Object.entries(targetData).map(([tool, data]) => [tool, data.agents]),
+      ),
+      filters?.agents,
     ),
-    targetCommands: Object.fromEntries(
-      Object.entries(targetData).map(([tool, data]) => [tool, data.commands]),
+    targetCommands: filterTargets(
+      Object.fromEntries(
+        Object.entries(targetData).map(([tool, data]) => [tool, data.commands]),
+      ),
+      filters?.commands,
     ),
     targetCapabilities: Object.fromEntries(
       Object.entries(targetData).map(([tool, data]) => [
@@ -446,81 +481,45 @@ export async function executeSyncPlan(
   projectDir: string,
   level: ConfigLevel,
 ): Promise<SyncResults> {
+  // Convert source data to SourceDataClass for proper abstraction
+  const sourceDataObj = new SourceDataClass(
+    sourceData.skills,
+    sourceData.mcpServers,
+    sourceData.agents,
+    sourceData.commands,
+  );
+
+  // Build a target config per diff: adapter + the files to back up.
+  const targets: TargetSyncConfig[] = [];
+  for (const [toolName, diff] of Object.entries(plan.diffs)) {
+    if (!diff) continue;
+    const tool = toolName as ToolName;
+    targets.push({
+      adapter: getAdapter({ tool, baseDir: projectDir, level }),
+      diff,
+      backupPaths: getTargetFilePaths(tool, projectDir, level),
+    });
+  }
+
+  // Run all targets through the parallel orchestrator: it backs up, syncs each
+  // target concurrently, rolls back ONLY the targets that fail (succeeded ones
+  // are kept), and aggregates every result — so a single target's failure no
+  // longer aborts the rest, and all failures are reported, not just the first.
+  const orchestrator = new ParallelSyncOrchestrator(sourceDataObj);
+  const parallel = await orchestrator.execute(targets);
+
   const results: SyncResults = {};
-  const allBackups: BackupInfo[] = [];
-
-  try {
-    // Phase 1: Create backups for all target files
-    for (const toolName of Object.keys(plan.diffs)) {
-      const tool = toolName as ToolName;
-      const filePaths = getTargetFilePaths(tool, projectDir, level);
-
-      for (const filePath of filePaths) {
-        const backup = await createBackup(filePath);
-        allBackups.push(backup);
-      }
+  for (const [tool, result] of parallel.targetResults) {
+    if (!result.success) {
+      debugError(`Sync to ${tool} failed`, result.errors);
     }
-
-    // Phase 2: Execute sync operations for each target (using SyncExecutor - DRY principle)
-    // Convert source data to SourceDataClass for proper abstraction
-    const sourceDataObj = new SourceDataClass(
-      sourceData.skills,
-      sourceData.mcpServers,
-      sourceData.agents,
-      sourceData.commands,
-    );
-
-    for (const [toolName, diff] of Object.entries(plan.diffs)) {
-      if (!diff) continue;
-
-      const tool = toolName as ToolName;
-      const adapter = getAdapter({
-        tool,
-        baseDir: projectDir,
-        level,
-      });
-
-      try {
-        // Use SyncExecutor to handle all sync logic (eliminates 200+ lines of duplication)
-        const executor = new SyncExecutor(adapter, sourceDataObj);
-        const result = await executor.execute(diff);
-
-        results[tool] = {
-          success: result.success,
-          created: result.created,
-          updated: result.updated,
-          deleted: result.deleted,
-          errors: result.errors,
-        };
-      } catch (error) {
-        // Error already handled by SyncExecutor
-        if (error instanceof Error) {
-          debugError(`Error syncing to ${tool}:`, error);
-        }
-
-        // Rollback all changes on error
-        console.error(chalk.yellow(`\n⚠️  ${t("commands.sync.rollingBack")}`));
-        for (const backup of allBackups) {
-          await restoreBackup(backup);
-        }
-        console.error(chalk.green(`✅ ${t("commands.sync.rollbackComplete")}`));
-
-        // Clean up backups after rollback
-        for (const backup of allBackups) {
-          await cleanupBackup(backup);
-        }
-
-        throw error; // Re-throw to exit sync
-      }
-    }
-
-    // Phase 3: Success - cleanup all backups
-    for (const backup of allBackups) {
-      await cleanupBackup(backup);
-    }
-  } catch (error) {
-    // Error already handled and rolled back
-    throw error;
+    results[tool as ToolName] = {
+      success: result.success,
+      created: result.created,
+      updated: result.updated,
+      deleted: result.deleted,
+      errors: result.errors,
+    };
   }
 
   return results;
@@ -763,6 +762,7 @@ async function buildAndValidatePlan(
     config.sync_config!,
     projectDir,
     config.level,
+    config.filters,
   );
   SyncUI.planGenerated(planSpinner);
 
@@ -958,6 +958,7 @@ export async function syncCommand(options: {
   user?: boolean;
   yes?: boolean;
   force?: boolean;
+  planFile?: string;
 }): Promise<void> {
   const endTiming = debugTiming("sync command");
   const projectDir = options.user ? process.env.HOME || cwd() : cwd();
@@ -988,8 +989,38 @@ export async function syncCommand(options: {
     // Phase 1: Prepare sync context (config, source data, manifest)
     const context = await prepareSyncContext(options);
 
-    // Phase 2: Build and validate sync plan
-    const validatedPlan = await buildAndValidatePlan(context);
+    // Phase 2: Build the plan — either compute a fresh one, or replay a saved
+    // plan exactly (--plan-file), refusing if the source drifted since capture.
+    let validatedPlan: ValidatedPlan;
+    if (options.planFile) {
+      const loaded = await loadPlanFile(options.planFile);
+      const stale = findStaleOperations(loaded, context.sourceData);
+      if (stale.length > 0 && !options.force) {
+        const items = stale.map((s) => `${s.itemType}/${s.name}`).join(", ");
+        throw new Error(
+          `Plan is stale — these source items changed since it was captured: ${items}. ` +
+            "Regenerate it with `acs plan --json`, or pass --force to apply it anyway.",
+        );
+      }
+      if (stale.length > 0) {
+        console.warn(
+          chalk.yellow(
+            `⚠️  --force: applying a stale plan (${stale.length} item(s) changed since capture)`,
+          ),
+        );
+      }
+      const hasOperations = Object.values(loaded.diffs).some(
+        (diff) =>
+          diff &&
+          (diff.toCreate.length > 0 ||
+            diff.toUpdate.length > 0 ||
+            diff.toDelete.length > 0),
+      );
+      SyncUI.displayPlan(loaded);
+      validatedPlan = { plan: loaded, hasOperations, shouldExecute: true };
+    } else {
+      validatedPlan = await buildAndValidatePlan(context);
+    }
 
     // Phase 3: Confirm execution with user
     const shouldExecute = await confirmExecution(
@@ -1130,7 +1161,11 @@ export function createSyncCommand(): Command {
     .option("-y, --yes", t("commands.sync.yesOption"))
     .option(
       "--force",
-      "Overwrite instruction/settings targets that were modified since the last sync (skips conflict detection)",
+      "Overwrite instruction/settings targets that were modified since the last sync (skips conflict detection); also applies a stale --plan-file",
+    )
+    .option(
+      "--plan-file <path>",
+      "Apply a plan previously exported with `acs plan --json` instead of recomputing the diff",
     )
     .action(async (options) => {
       await syncCommand(options);

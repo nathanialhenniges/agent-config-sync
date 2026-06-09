@@ -136,3 +136,6 @@ MARKETING.md
 .acs.json
 .acs-cache/
 .opencode/
+
+# pnpm local store
+.pnpm-store/

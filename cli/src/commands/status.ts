@@ -427,6 +427,7 @@ async function statusCommand(options: {
       config.sync_config!,
       projectDir,
       config.level,
+      config.filters,
     );
     // Extra surfaces (instructions/settings/modules) don't flow through the
     // collection diff, so evaluate them (dry-run) and fold into the gate.

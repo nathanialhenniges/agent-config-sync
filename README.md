@@ -85,13 +85,13 @@ acs only writes the surfaces a tool actually understands — unsupported ones ar
 |---|---|
 | `acs` | Launch the guided interactive dashboard |
 | `acs init` | Detect tools & create `.acs.json` |
-| `acs sync` | Sync source → targets · `--dry-run` `--prune` `--yes` |
-| `acs plan` | Show the diff/plan without applying |
+| `acs sync` | Sync source → targets · `--dry-run` `--prune` `--yes` `--force` · `--plan-file <p>` (replay a saved plan) |
+| `acs plan` | Show the diff/plan without applying · `--json` (export a replayable plan) |
 | `acs status` | Sync status + drift per tool · `--json` `--exit-code` (CI drift gate) |
 | `acs list [skills\|mcp]` | List synced items |
 | `acs import <path>` | Import config from another project |
 | `acs clean <name>` | Remove a synced item from targets |
-| `acs doctor` | Diagnose config, capability mismatches, drift & broken symlinks |
+| `acs doctor` | Diagnose config, capability mismatches, drift & broken symlinks · `--fix` (repair drift + symlinks) |
 | `acs hooks` | Install git hooks to auto-sync on pull/checkout |
 | `acs skill` | Browse / `suggest` / `install` skills from a catalog |
 

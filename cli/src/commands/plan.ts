@@ -124,41 +124,49 @@ export function formatDetailedPlan(plan: SyncPlan): string {
 async function planCommand(options: {
   prune?: boolean;
   user?: boolean;
+  json?: boolean;
 }): Promise<void> {
+  // In --json mode stdout must stay pure JSON — suppress spinners.
+  const quiet = options.json ?? false;
   try {
     const projectDir = options.user ? process.env.HOME || cwd() : cwd();
     const mode: SyncMode = options.prune ? "prune" : "safe";
 
     // Load configuration (with auto-init if needed)
-    const spinner = ora(t("commands.plan.loadingConfig")).start();
+    const spinner = quiet
+      ? undefined
+      : ora(t("commands.plan.loadingConfig")).start();
     const config = await ensureConfig(projectDir, options.user || false, {
-      spinner,
+      ...(spinner ? { spinner } : {}),
       requireFields: ["source_tool", "target_tools", "sync_config"],
     });
-    spinner.succeed(t("commands.plan.configLoaded"));
+    if (spinner) spinner.succeed(t("commands.plan.configLoaded"));
     // Config fields are guaranteed by ensureConfig validation
 
     // Read source configuration
-    const readSpinner = ora(
-      t("commands.plan.reading", { tool: config.source_tool! }),
-    ).start();
+    const readSpinner = quiet
+      ? undefined
+      : ora(t("commands.plan.reading", { tool: config.source_tool! })).start();
     const sourceData = await readSourceConfig(
       config.source_tool!,
       projectDir,
       config.level,
     );
-    readSpinner.succeed(
-      t("commands.plan.readComplete", {
-        skills: sourceData.skills.length,
-        mcp: sourceData.mcpServers.length,
-      }),
-    );
+    if (readSpinner)
+      readSpinner.succeed(
+        t("commands.plan.readComplete", {
+          skills: sourceData.skills.length,
+          mcp: sourceData.mcpServers.length,
+        }),
+      );
 
     // Load manifest
     const manifest = await loadManifest(projectDir);
 
     // Calculate diff and generate plan
-    const planSpinner = ora(t("commands.plan.calculating")).start();
+    const planSpinner = quiet
+      ? undefined
+      : ora(t("commands.plan.calculating")).start();
     const plan = await calculateSyncDiff(
       sourceData,
       config.source_tool!,
@@ -168,14 +176,26 @@ async function planCommand(options: {
       config.sync_config!,
       projectDir,
       config.level,
+      config.filters,
     );
-    planSpinner.succeed(t("commands.plan.planGenerated"));
+    if (planSpinner) planSpinner.succeed(t("commands.plan.planGenerated"));
+
+    const validation = validatePlan(plan);
+
+    // Machine-readable: emit the plan itself (round-trips to a SyncPlan) so it
+    // can be saved and replayed via `acs sync --plan-file`.
+    if (options.json) {
+      console.log(JSON.stringify(plan, null, 2));
+      if (!validation.valid) {
+        console.error(chalk.red(t("commands.plan.planValidationFailed")));
+        process.exitCode = 1;
+      }
+      return;
+    }
 
     // Display detailed plan
     console.log(formatDetailedPlan(plan));
 
-    // Validate plan
-    const validation = validatePlan(plan);
     if (!validation.valid) {
       console.error(
         chalk.red(`\n❌ ${t("commands.plan.planValidationFailed")}`),
@@ -206,10 +226,13 @@ async function planCommand(options: {
       console.log(chalk.green(`\n✅ ${t("commands.plan.noChanges")}\n`));
     }
   } catch (error) {
-    if (error instanceof Error) {
-      console.error(chalk.red(`\n❌ ${t("common.error")}: ${error.message}\n`));
-      process.exit(1);
+    const message = error instanceof Error ? error.message : String(error);
+    if (options.json) {
+      console.log(JSON.stringify({ error: message }));
+    } else {
+      console.error(chalk.red(`\n❌ ${t("common.error")}: ${message}\n`));
     }
+    process.exitCode = 1;
   }
 }
 
@@ -220,6 +243,10 @@ export function createPlanCommand(): Command {
     .description(t("commands.plan.description"))
     .option("--prune", t("commands.plan.pruneOption"))
     .option("--user", t("commands.plan.userLevelOption"))
+    .option(
+      "--json",
+      "Output the plan as machine-readable JSON (for --plan-file)",
+    )
     .action(async (options) => {
       await planCommand(options);
     });

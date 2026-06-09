@@ -1026,9 +1026,9 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 **④ Scriptable diff contract**
 
 - [x] `status --json` + stable CI exit codes — `buildStatusReport()` serializes the existing 3-way diff (per-tool create/update/delete + summary + `inSync`); `--exit-code` exits 1 on drift. stdout stays clean JSON (spinners suppressed)
-- [ ] Exportable/replayable plan artifact (JSON in/out)
-- [ ] Declarative `include`/`exclude` filters at config level
-- [ ] Aggregate all target failures (wire up the existing unused `ParallelSyncOrchestrator`)
+- [x] Exportable/replayable plan artifact — `acs plan --json` emits the SyncPlan; `acs sync --plan-file <path>` replays it without re-diffing (`core/plan-file.ts`), with a source-hash staleness guard (refuse unless `--force`)
+- [x] Declarative `include`/`exclude` filters at config level — `filters` in `.acs.json` (per-surface `*`/`?` name globs), applied symmetrically to source+target in `calculateSyncDiff` (never synced, never pruned) on plan/sync/status (`core/item-filter.ts`)
+- [x] Aggregate all target failures — `executeSyncPlan` now delegates to `ParallelSyncOrchestrator`: targets sync concurrently, each fails/rolls-back independently, ALL failures reported (no abort-on-first)
 
 **Post-review hardening (2026-06-09)** — a multi-agent code review of the shipped round-2 work raised 35 findings; 30 confirmed (0 critical/high), all resolved in one hardening pass:
 
