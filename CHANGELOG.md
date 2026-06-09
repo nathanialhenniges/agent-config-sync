@@ -1,3 +1,7 @@
+## 1.7.0 (2026-06-09)
+
+* feat: doctor --fix, symlink health guard, and instruction/settings conflict-surface (#12) ([6a89ffe](https://github.com/B0llerwagen/agent-config-sync/commit/6a89ffe)), closes [#12](https://github.com/B0llerwagen/agent-config-sync/issues/12)
+
 ## <small>1.6.1 (2026-06-09)</small>
 
 * fix: harden round-2 features per multi-agent code review (30 findings) (#11) ([854b780](https://github.com/B0llerwagen/agent-config-sync/commit/854b780)), closes [#11](https://github.com/B0llerwagen/agent-config-sync/issues/11) [7-#10](https://github.com/7-/issues/10)
