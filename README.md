@@ -28,7 +28,7 @@ in sync — you launch one terminal tool, see what's out of sync, preview the ch
 | 🔐 | **Settings & permissions** — what the agent may do (sandbox, approvals, web search) | ✅ |
 | ⌨️ | **Commands / prompts** — your saved slash-commands | Claude ✓ · Codex partial |
 
-It also works with Cursor and OpenCode. Nothing is touched without showing you a preview first.
+It also works with Cursor, OpenCode, Gemini CLI, VS Code, and GitHub Copilot. Nothing is touched without showing you a preview first.
 
 ## Quick start
 

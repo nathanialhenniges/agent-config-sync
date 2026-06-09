@@ -5,6 +5,7 @@
  * Supported formats:
  * - Claude Code: ${VAR}
  * - Cursor: ${env:VAR} (with reserved vars like ${workspaceFolder})
+ * - VS Code: ${env:VAR} (same shape as Cursor; reserved vars overlap)
  * - OpenCode: {env:VAR} (no dollar sign)
  *
  * This eliminates duplicate env var transformation logic in adapters
@@ -12,8 +13,11 @@
 
 /**
  * Environment variable format types
+ *
+ * "vscode" is intentionally identical to "cursor" (both use `${env:VAR}` and the
+ * same reserved variables); it exists as a distinct name so adapters read clearly.
  */
-export type EnvVarFormat = "claude-code" | "cursor" | "opencode";
+export type EnvVarFormat = "claude-code" | "cursor" | "opencode" | "vscode";
 
 /**
  * Cursor reserved variables (should not be prefixed with env:)
@@ -98,6 +102,7 @@ export class EnvVarTransformer {
         return value;
 
       case "cursor":
+      case "vscode":
         // ${env:VAR} -> ${VAR} (skip reserved vars)
         return value.replace(/\$\{env:([A-Za-z0-9_]+)\}/g, (match, name) => {
           if (CURSOR_RESERVED_VARS.has(name)) {
@@ -122,6 +127,7 @@ export class EnvVarTransformer {
         return value;
 
       case "cursor":
+      case "vscode":
         // ${VAR} -> ${env:VAR} (only for uppercase env vars)
         return value.replace(/\$\{([A-Za-z0-9_]+)\}/g, (match, name) => {
           // Skip if already has env: prefix
@@ -165,5 +171,13 @@ export class EnvVarTransformer {
 
   static fromCursor(value: unknown): unknown {
     return this.transform(value, "cursor", "claude-code");
+  }
+
+  static toVSCode(value: unknown): unknown {
+    return this.transform(value, "claude-code", "vscode");
+  }
+
+  static fromVSCode(value: unknown): unknown {
+    return this.transform(value, "vscode", "claude-code");
   }
 }

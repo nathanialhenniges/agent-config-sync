@@ -20,7 +20,14 @@ export type SyncMode = "safe" | "prune";
  * Note: This list must be kept in sync with registered core adapters.
  * Consider using getAvailableTools() at runtime for dynamic discovery.
  */
-export type ToolName = "claude-code" | "cursor" | "opencode" | "codex";
+export type ToolName =
+  | "claude-code"
+  | "cursor"
+  | "opencode"
+  | "codex"
+  | "gemini"
+  | "vscode"
+  | "github-copilot";
 
 /**
  * Configuration level

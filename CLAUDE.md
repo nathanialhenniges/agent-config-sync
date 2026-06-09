@@ -142,6 +142,7 @@ These commands auto-read TASKS.md, PRD, and guide TDD workflow.
 
 **v1.2 - IN PROGRESS:**
 
+- ✅ Tool coverage: Gemini CLI, VS Code, GitHub Copilot adapters
 - 🟡 Performance optimization
 - 🟡 Watch mode
 - 🟡 GitHub Action integration
@@ -157,6 +158,10 @@ These commands auto-read TASKS.md, PRD, and guide TDD workflow.
 | OpenCode: `${env:VAR}`       | `{env:VAR}`            |
 | Claude Code: `${env:VAR}`    | `${VAR}`               |
 | Cursor: `${VAR}` (uppercase) | `${env:VAR}`           |
+| VS Code: `mcpServers`        | `servers` (+ `inputs`) |
+| VS Code: `${VAR}`            | `${env:VAR}`           |
+| Gemini: MCP in its own file  | `.gemini/settings.json` `mcpServers` (keep other keys) |
+| Gemini: HTTP `url`           | `httpUrl`              |
 | `fs.writeFile()`             | `atomicWrite()`        |
 | Implement first              | Test first (TDD)       |
 
