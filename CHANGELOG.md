@@ -1,3 +1,12 @@
+## 1.2.0 (2026-06-09)
+
+* Merge pull request #1 from B0llerwagen/feat/expand-tool-coverage ([620aab8](https://github.com/B0llerwagen/agent-config-sync/commit/620aab8)), closes [#1](https://github.com/B0llerwagen/agent-config-sync/issues/1)
+* feat: add `acs doctor` health/diagnostic command ([a03ef4f](https://github.com/B0llerwagen/agent-config-sync/commit/a03ef4f))
+* feat: add `acs hooks` (git-hook + .gitignore onboarding automation) ([f432ae8](https://github.com/B0llerwagen/agent-config-sync/commit/f432ae8))
+* feat: add `acs skill` catalog (list / suggest / install) ([9525471](https://github.com/B0llerwagen/agent-config-sync/commit/9525471))
+* feat: add Gemini CLI, VS Code, and GitHub Copilot adapters ([7696a86](https://github.com/B0llerwagen/agent-config-sync/commit/7696a86))
+* feat: monorepo module targets — replicate instructions into module dirs ([4980d63](https://github.com/B0llerwagen/agent-config-sync/commit/4980d63))
+
 ## 1.1.0 (2026-06-08)
 
 * feat: add brand logo and wire it through README, favicon, and PWA icons ([2667cec](https://github.com/B0llerwagen/agent-config-sync/commit/2667cec))
