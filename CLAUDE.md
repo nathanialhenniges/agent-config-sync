@@ -89,35 +89,12 @@ await atomicWrite(path, content);
 | ----------------------------------- | ----------------- | --------------------------------------- |
 | **TASKS.md**                        | Before every task | Current phase, task breakdown, progress |
 | **docs/ADVANCED.md**                | When implementing | **Config formats, per-tool paths, CLI** |
-| **docs/config.md**                  | When needed       | Project configuration values            |
-| **.claude/commands/do-task.md**     | Shortcut          | TDD workflow, patterns, validation      |
-| **.claude/commands/create-task.md** | Shortcut          | Task creation templates                 |
 
 **Where to look:**
 
 - **Config formats / per-tool paths** ← `docs/ADVANCED.md` (**READ BEFORE ADAPTERS**)
 - **CLI commands & sync modes** ← `docs/ADVANCED.md`
 - **Adapter architecture, diff & plan** ← the source under `cli/src/adapters/` and `cli/src/core/`
-
----
-
-## 🚀 Quick Start Commands
-
-**Execute tasks:**
-
-```bash
-/do-task next         # Start next task
-/do-task Phase 1.1    # Specific task
-```
-
-**Create tasks:**
-
-```bash
-/create-task feature Add feature name
-/create-task bugfix Fix issue description
-```
-
-These commands auto-read TASKS.md and guide the TDD workflow.
 
 ---
 
@@ -237,7 +214,7 @@ acs/                  # Project root
 3. docs/ADVANCED.md (Config Formats) - 10 min ← CRITICAL
 4. Source under cli/src - As needed
 
-**Then:** Use `/do-task next` to start.
+**Then:** pick the next task from TASKS.md and follow the TDD workflow.
 
 ---
 
