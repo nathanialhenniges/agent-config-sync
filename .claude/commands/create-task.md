@@ -32,7 +32,7 @@ Parse `$ARGUMENTS` to determine task type:
 
 | Document           | Purpose              | What to Check                     |
 | ------------------ | -------------------- | --------------------------------- |
-| **docs/prd.md**    | Specification        | Is this in MVP scope? (Section 8) |
+| **docs/ADVANCED.md**    | Specification        | Is this in MVP scope? (Section 8) |
 | **CLAUDE.md**      | Implementation rules | Does it conflict with core rules? |
 | **TASKS.md**       | Existing tasks       | Is there already a task for this? |
 | **docs/config.md** | Project config       | Does it affect config values?     |
@@ -59,7 +59,7 @@ Parse `$ARGUMENTS` to determine task type:
 - ❌ `import` command
 - ❌ Watch mode
 
-**If task is v1.1 scope**: Ask user if they want to update PRD first or defer to v1.1.
+**If task is v1.1 scope**: Ask user if they want to update spec first or defer to v1.1.
 
 ### 4. Impact Analysis
 
@@ -69,26 +69,26 @@ Analyze which modules this task will affect:
 
 - New adapter: Create new file + register in registry
 - Adapter modification: Update existing adapter + tests
-- Affects: PRD Section 2 (config formats)
+- Affects: spec Section 2 (config formats)
 
 **Core Logic** (`cli/src/core/`):
 
 - Config management: Update config-manager.ts
 - Diff/Plan: Update diff.ts or planner.ts
 - Security: Update security.ts
-- Affects: PRD Section 5, 6, 7
+- Affects: spec Section 5, 6, 7
 
 **CLI** (`cli/src/cli/`):
 
 - New command: Create in cli/commands/
 - Command modification: Update existing command
-- Affects: PRD Section 4
+- Affects: spec Section 4
 
 **Types** (`cli/src/types/`):
 
 - New data model: Add to types/
 - Type modification: Update existing types
-- Affects: PRD Section 6
+- Affects: spec Section 6
 
 **Utils** (`cli/src/utils/`):
 
@@ -110,11 +110,11 @@ Files to create:
 Files to modify:
 - cli/src/adapters/registry.ts (register adapter)
 - cli/src/types/config.ts (add "codex" to ToolName)
-- docs/prd.md (update Section 2 if format different)
+- docs/ADVANCED.md (update Section 2 if format different)
 - CLAUDE.md (add Codex examples if needed)
 
 Files to read:
-- docs/prd.md Section 2 (config formats)
+- docs/ADVANCED.md Section 2 (config formats)
 - cli/src/adapters/cursor.ts (reference implementation)
 - cli/src/adapters/base.ts (interface definition)
 ```
@@ -127,7 +127,7 @@ Files to modify:
 - cli/test/adapters/opencode.test.ts (add test case)
 
 Files to read:
-- docs/prd.md Section 2.2 (OpenCode format spec)
+- docs/ADVANCED.md Section 2.2 (OpenCode format spec)
 - cli/src/utils/env-preserv.ts (env var utilities)
 - CLAUDE.md (env var preservation rules)
 ```
@@ -141,10 +141,10 @@ Files to create:
 
 Files to modify:
 - cli/src/cli/index.ts (register command)
-- docs/prd.md Section 4 (document command)
+- docs/ADVANCED.md Section 4 (document command)
 
 Files to read:
-- docs/prd.md Section 4 (CLI command patterns)
+- docs/ADVANCED.md Section 4 (CLI command patterns)
 - cli/src/cli/commands/sync.ts (reference implementation)
 ```
 
@@ -156,7 +156,7 @@ Files to modify:
 - cli/test/core/security.test.ts
 
 Files to read:
-- docs/prd.md Section 5.2 (MCP security)
+- docs/ADVANCED.md Section 5.2 (MCP security)
 - CLAUDE.md (security rules)
 ```
 
@@ -196,11 +196,11 @@ Add to `TASKS.md` under appropriate section or create new section:
 #### Files to Modify
 
 - [ ] `path/to/existing.ts` - [Change description]
-- [ ] `docs/prd.md` - [Update section X]
+- [ ] `docs/ADVANCED.md` - [Update section X]
 
 #### Files to Read (Before Starting)
 
-- [ ] `docs/prd.md` Section X - [Why read this]
+- [ ] `docs/ADVANCED.md` Section X - [Why read this]
 - [ ] `src/example.ts` - [Reference implementation]
 - [ ] `CLAUDE.md` - [Relevant rules]
 
@@ -267,12 +267,12 @@ Users who use Codex want to sync their Claude Code configs to Codex.
 
 - [ ] `cli/src/adapters/registry.ts` - Register Codex adapter
 - [ ] `cli/src/types/config.ts` - Add "codex" to ToolName type
-- [ ] `docs/prd.md` - Update Section 2 with Codex format
+- [ ] `docs/ADVANCED.md` - Update Section 2 with Codex format
 - [ ] `CLAUDE.md` - Add Codex examples
 
 #### Files to Read (Before Starting)
 
-- [ ] `docs/prd.md` Section 2 - Config format specs
+- [ ] `docs/ADVANCED.md` Section 2 - Config format specs
 - [ ] `cli/src/adapters/cursor.ts` - Reference implementation
 - [ ] `cli/src/adapters/base.ts` - Interface definition
 - [ ] `CLAUDE.md` - Adapter implementation rules
@@ -292,7 +292,7 @@ Users who use Codex want to sync their Claude Code configs to Codex.
 
 ### Notes
 
-- Codex does NOT support env var interpolation (see PRD Section 2)
+- Codex does NOT support env var interpolation (see spec Section 2)
 - Config file is `~/.codex/config.toml` (user level only)
 - MCP field name is `mcp_Servers`
 
@@ -320,7 +320,7 @@ env vars to not expand in OpenCode.
 ### Motivation
 
 Users report MCP servers not working in OpenCode because env var format
-is wrong. PRD Section 2.2 clearly states OpenCode uses `${VAR}` format.
+is wrong. spec Section 2.2 clearly states OpenCode uses `${VAR}` format.
 
 ### Acceptance Criteria
 
@@ -339,7 +339,7 @@ is wrong. PRD Section 2.2 clearly states OpenCode uses `${VAR}` format.
 
 #### Files to Read (Before Starting)
 
-- [ ] `docs/prd.md` Section 2.2 - OpenCode format spec
+- [ ] `docs/ADVANCED.md` Section 2.2 - OpenCode format spec
 - [ ] `CLAUDE.md` - Env var preservation rules
 - [ ] `cli/src/adapters/opencode.ts` - Current implementation
 
@@ -474,7 +474,7 @@ git commit -m "docs(tasks): add task for [description]
 ## Execution Steps
 
 1. **Parse arguments**: Understand what user wants to add
-2. **Read documentation**: PRD (scope check), CLAUDE.md (rules), TASKS.md (existing tasks)
+2. **Read documentation**: spec (scope check), CLAUDE.md (rules), TASKS.md (existing tasks)
 3. **Validate scope**: Is this MVP or v1.1?
 4. **Analyze impact**: Which modules affected?
 5. **Identify files**: What needs to be created/modified/read?
@@ -482,17 +482,17 @@ git commit -m "docs(tasks): add task for [description]
 7. **Add to TASKS.md**: In appropriate section
 8. **Commit**: Document the new task
 
-## When to Update PRD
+## When to Update spec
 
 If task requires changes to:
 
-- Config formats (PRD Section 2)
-- CLI commands (PRD Section 4)
-- Security rules (PRD Section 5)
-- Architecture (PRD Section 6)
-- MVP scope (PRD Section 8)
+- Config formats (spec Section 2)
+- CLI commands (spec Section 4)
+- Security rules (spec Section 5)
+- Architecture (spec Section 6)
+- MVP scope (spec Section 8)
 
-Then update PRD FIRST before adding task to TASKS.md.
+Then update spec FIRST before adding task to TASKS.md.
 
 ---
 

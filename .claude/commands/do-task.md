@@ -35,7 +35,7 @@ If no argument, show current phase and ask which task to work on.
 | ------------------ | ----------------------------- | ------ | --------------------------------------------- |
 | **TASKS.md**       | Current phase & task details  | 2 min  | Current phase section                         |
 | **CLAUDE.md**      | AI-specific rules & workflows | 5 min  | Critical Rules, Config Formats, TDD           |
-| **docs/prd.md**    | Detailed specifications       | 10 min | Section 2 (Config Formats), relevant sections |
+| **docs/ADVANCED.md**    | Detailed specifications       | 10 min | Section 2 (Config Formats), relevant sections |
 | **docs/config.md** | Project configuration values  | 1 min  | All fields                                    |
 
 ### 3. Task Execution Workflow (TDD)
@@ -49,7 +49,7 @@ If no argument, show current phase and ask which task to work on.
    - Cover all edge cases
 5. Implement code (src/[module].ts)
    - Follow patterns in CLAUDE.md
-   - Match config formats EXACTLY (see PRD Section 2)
+   - Match config formats EXACTLY (see spec Section 2)
 6. Run tests: pnpm test
 7. Verify: pnpm typecheck && pnpm lint
 8. Mark task [x] in TASKS.md
@@ -59,7 +59,7 @@ If no argument, show current phase and ask which task to work on.
 
 ### 4. Critical Implementation Rules
 
-**Config Format Precision** (see PRD Section 2.2):
+**Config Format Precision** (see spec Section 2.2):
 
 ```typescript
 // ⚠️ CRITICAL: Each tool has DIFFERENT formats
@@ -231,7 +231,7 @@ Before marking task `[x]` complete:
 - [ ] Tests passing: `pnpm test`
 - [ ] TypeScript compiles: `pnpm typecheck`
 - [ ] Lint passes: `pnpm lint`
-- [ ] Config formats match PRD Section 2 EXACTLY
+- [ ] Config formats match spec Section 2 EXACTLY
 - [ ] Environment variables NOT expanded
 - [ ] Atomic writes used for all file operations
 - [ ] Task marked `[x]` in TASKS.md
@@ -249,9 +249,9 @@ Before marking task `[x]` complete:
 | ❌ Implement before tests    | ✅ Write tests first (TDD)            |
 | ❌ Skip phase order          | ✅ Complete phases sequentially       |
 
-### 9. When to Read PRD Sections
+### 9. When to Read spec Sections
 
-| PRD Section     | When to Read          | Contains                      |
+| spec Section     | When to Read          | Contains                      |
 | --------------- | --------------------- | ----------------------------- |
 | **Section 1**   | Starting project      | Core positioning              |
 | **Section 2**   | Implementing adapters | Config format mappings        |
@@ -325,7 +325,7 @@ describe("CursorAdapter", () => {
 1. **Parse arguments**: Determine which task to work on
 2. **Read task details**: From TASKS.md
 3. **Check dependencies**: Ensure previous phases/tasks complete
-4. **Read documentation**: CLAUDE.md + relevant PRD sections
+4. **Read documentation**: CLAUDE.md + relevant spec sections
 5. **Write tests**: In cli/test/ directory (TDD)
 6. **Implement code**: In src/ directory
 7. **Validate**: Run pnpm test && pnpm typecheck && pnpm lint
@@ -344,7 +344,7 @@ pnpm lint              # Lint code
 pnpm build             # Build project
 ```
 
-**Config Formats**: See PRD Section 2.2 or CLAUDE.md "Config Format Cheat Sheet"
+**Config Formats**: See spec Section 2.2 or CLAUDE.md "Config Format Cheat Sheet"
 
 **Core Rules**: See CLAUDE.md "Critical Rules" section
 
