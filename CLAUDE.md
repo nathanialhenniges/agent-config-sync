@@ -143,6 +143,8 @@ These commands auto-read TASKS.md, PRD, and guide TDD workflow.
 **v1.2 - IN PROGRESS:**
 
 - ✅ Tool coverage: Gemini CLI, VS Code, GitHub Copilot adapters
+- ✅ `acs doctor` (health/diagnostic), `acs hooks` (git-hook + .gitignore onboarding)
+- ✅ Monorepo `modules` (per-module instruction replication), `acs skill` catalog
 - 🟡 Performance optimization
 - 🟡 Watch mode
 - 🟡 GitHub Action integration

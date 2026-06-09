@@ -12,6 +12,7 @@ import { createImportCommand } from "./commands/import.js";
 import { createInitCommand } from "./commands/init.js";
 import { createListCommand } from "./commands/list.js";
 import { createPlanCommand } from "./commands/plan.js";
+import { createSkillCommand } from "./commands/skill.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
 import { runInteractive } from "./ui/run.js";
@@ -53,6 +54,7 @@ export function createCLI(): Command {
   program.addCommand(createCleanCommand());
   program.addCommand(createDoctorCommand());
   program.addCommand(createHooksCommand());
+  program.addCommand(createSkillCommand());
 
   // Global error handler
   program.exitOverride((err) => {
