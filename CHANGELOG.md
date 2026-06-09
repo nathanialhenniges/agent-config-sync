@@ -1,3 +1,7 @@
+## 1.6.0 (2026-06-09)
+
+* feat(status): machine-readable --json report + --exit-code CI drift gate (#10) ([27a3c48](https://github.com/B0llerwagen/agent-config-sync/commit/27a3c48)), closes [#10](https://github.com/B0llerwagen/agent-config-sync/issues/10)
+
 ## 1.5.0 (2026-06-09)
 
 * feat(sync): serialize writing runs with a project-scoped lock (#9) ([03d2a9c](https://github.com/B0llerwagen/agent-config-sync/commit/03d2a9c)), closes [#9](https://github.com/B0llerwagen/agent-config-sync/issues/9)
