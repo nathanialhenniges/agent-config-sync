@@ -23,6 +23,7 @@ import {
   FileOperationError,
   ErrorSeverity,
 } from "@src/utils/errors.js";
+import { partitionValidMCPServers } from "@src/utils/mcp-schema.js";
 
 /**
  * Type mapping for ItemType to concrete types
@@ -264,14 +265,38 @@ export class SyncExecutor {
       itemType,
       sourceItems,
     );
-    const allItems = [...toCreate, ...toUpdate];
 
-    if (allItems.length > 0) {
+    // MCP servers are schema-validated before write: a malformed server (e.g.
+    // a stdio server with no command) is skipped with a warning rather than
+    // written out as a broken target entry. Other item types pass through.
+    let items = [...toCreate, ...toUpdate];
+    let createCount = toCreate.length;
+    let updateCount = toUpdate.length;
+    if (itemType === "mcp" && items.length > 0) {
+      const { valid, invalid } = partitionValidMCPServers(items as MCPServer[]);
+      for (const { server, problems } of invalid) {
+        console.warn(
+          `⚠️  Skipping invalid MCP server '${server.name}' for ${result.tool}: ${problems.join("; ")}`,
+        );
+      }
+      if (invalid.length > 0) {
+        const validNames = new Set(valid.map((s) => s.name));
+        createCount = toCreate.filter((i) =>
+          validNames.has((i as MCPServer).name),
+        ).length;
+        updateCount = toUpdate.filter((i) =>
+          validNames.has((i as MCPServer).name),
+        ).length;
+        items = valid as ItemTypeMap[T][];
+      }
+    }
+
+    if (items.length > 0) {
       await this.writeItems(
         handler.displayName,
-        () => handler.write(allItems),
-        toCreate.length,
-        toUpdate.length,
+        () => handler.write(items),
+        createCount,
+        updateCount,
         result,
       );
     }

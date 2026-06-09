@@ -135,6 +135,11 @@ file only for now; its CLI MCP (`~/.copilot/mcp-config.json`) is planned.
 `agent-config-sync` converts between all of these automatically and never expands environment
 variables (it preserves the reference syntax).
 
+Before writing, every MCP server is validated against its declared transport — `stdio` requires a
+`command`, `http`/`oauth` require a `url` — and any malformed server is **skipped with a warning**
+rather than emitted as a broken entry (e.g. an empty `"name": {}`). Valid servers in the same run
+are still synced.
+
 > **Claude MCP scopes:** Claude stores MCP servers in three places — user/local in `~/.claude.json`
 > (incl. per-project under `projects["<path>"].mcpServers`) and project-shared in `.mcp.json`.
 > `acs` reads the local-scope `projects[...]` entries too, which many tools miss.

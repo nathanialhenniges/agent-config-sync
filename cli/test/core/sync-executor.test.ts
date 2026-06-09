@@ -110,6 +110,54 @@ describe("SyncExecutor", () => {
       ]);
     });
 
+    it("should skip a malformed MCP server and write only the valid ones", async () => {
+      const validServer: MCPServer = {
+        name: "good",
+        type: "stdio",
+        command: "npx",
+        hash: "h-good",
+      };
+      const invalidServer: MCPServer = {
+        // stdio with no command -> would be written as a broken `{}` entry
+        name: "broken",
+        type: "stdio",
+        hash: "h-broken",
+      };
+      const data = new SourceData([], [validServer, invalidServer], [], []);
+
+      const diff: DiffResult = {
+        tool: "cursor",
+        toCreate: [
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "good",
+            description: "new",
+            reason: "new",
+          },
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "broken",
+            description: "new",
+            reason: "new",
+          },
+        ],
+        toUpdate: [],
+        toDelete: [],
+        toSkip: [],
+      };
+
+      const executor = new SyncExecutor(mockAdapter, data);
+      const result = await executor.execute(diff);
+
+      expect(result.success).toBe(true);
+      // Only the valid server counts as created, and the writer never sees the
+      // malformed one.
+      expect(result.created).toBe(1);
+      expect(mockAdapter.writeMCPServers).toHaveBeenCalledWith([validServer]);
+    });
+
     it("should execute sync with UPDATE operations", async () => {
       const diff: DiffResult = {
         tool: "cursor",

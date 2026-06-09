@@ -1002,6 +1002,36 @@ This document tracks all implementation tasks for acs MVP. Each phase must be co
 
 ---
 
+## Round 2: Core-Engine Hardening (from agentsync competitive analysis, 2026-06-09)
+
+Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs source). Tackled as small, reviewable slices. Group ① = MCP fidelity.
+
+**① MCP fidelity**
+
+- [x] Schema-validate MCP servers before write (stdio→command, http/oauth→url); skip malformed with a warning instead of emitting a broken entry — `utils/mcp-schema.ts`, wired into `sync-executor.ts` + `import.ts`
+- [ ] First-class `sse` transport (stop collapsing sse→http) + lossless unknown-field passthrough (`extra` bucket) through normalize→compile
+- [ ] Explicit `merge` vs `overwrite` MCP strategy + preserved/clobbered report in `WriteResult`
+
+**② Transactional safety**
+
+- [ ] Manifest-snapshot rollback (crash consistency) — include manifest in the backup transaction
+- [ ] Project-scoped lockfile to prevent overlapping sync runs corrupting the manifest
+- [ ] Symlink target-health guard (gitignored / cross-device / Windows capability)
+
+**③ Reconciliation**
+
+- [ ] 3-way merge for instructions & settings (vs blind converge overwrite)
+- [ ] `doctor --fix` (close the detect→repair loop)
+
+**④ Scriptable diff contract**
+
+- [ ] `status --json` + stable CI exit codes
+- [ ] Exportable/replayable plan artifact (JSON in/out)
+- [ ] Declarative `include`/`exclude` filters at config level
+- [ ] Aggregate all target failures (wire up the existing unused `ParallelSyncOrchestrator`)
+
+---
+
 ## Notes
 
 - **Working Directory**: `cli/` folder (pnpm monorepo workspace)

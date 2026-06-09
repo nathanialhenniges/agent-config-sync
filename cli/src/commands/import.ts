@@ -16,6 +16,7 @@ import {
 } from "@src/adapters/registry.js";
 import type { ToolName } from "@src/types/config.js";
 import { t } from "@src/utils/i18n.js";
+import { partitionValidMCPServers } from "@src/utils/mcp-schema.js";
 
 /**
  * Import options
@@ -191,13 +192,23 @@ export async function importConfigs(
       }
       const targetServerNames = new Set(targetServers.map((s) => s.name));
 
-      const serversToImport = sourceServers.filter((server) => {
+      const candidateServers = sourceServers.filter((server) => {
         if (options.skipExisting && targetServerNames.has(server.name)) {
           result.mcp.skipped++;
           return false;
         }
         return true;
       });
+
+      // Skip malformed servers rather than import a broken target entry.
+      const { valid: serversToImport, invalid } =
+        partitionValidMCPServers(candidateServers);
+      for (const { server, problems } of invalid) {
+        console.warn(
+          `⚠️  Skipping invalid MCP server '${server.name}': ${problems.join("; ")}`,
+        );
+        result.mcp.skipped++;
+      }
 
       if (serversToImport.length > 0) {
         const writeResult =
