@@ -1,3 +1,7 @@
+## 1.4.0 (2026-06-09)
+
+* feat(mcp): first-class sse transport + lossless unknown-field passthrough (#8) ([3889885](https://github.com/B0llerwagen/agent-config-sync/commit/3889885)), closes [#8](https://github.com/B0llerwagen/agent-config-sync/issues/8)
+
 ## 1.3.0 (2026-06-09)
 
 * feat(mcp): validate MCP servers before write, skip malformed ones (#7) ([0bfb7f2](https://github.com/B0llerwagen/agent-config-sync/commit/0bfb7f2)), closes [#7](https://github.com/B0llerwagen/agent-config-sync/issues/7)
