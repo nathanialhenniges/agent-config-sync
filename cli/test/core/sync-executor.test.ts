@@ -158,6 +158,47 @@ describe("SyncExecutor", () => {
       expect(mockAdapter.writeMCPServers).toHaveBeenCalledWith([validServer]);
     });
 
+    it("surfaces the MCP merge report (preserved/clobbered/removed) from the write", async () => {
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      vi.mocked(mockAdapter.writeMCPServers).mockResolvedValueOnce({
+        success: true,
+        count: 1,
+        preserved: ["local"],
+        clobbered: ["shared"],
+        removed: [],
+      });
+      const data = new SourceData(
+        [],
+        [{ name: "shared", type: "stdio", command: "x", hash: "h" }],
+        [],
+        [],
+      );
+      const diff: DiffResult = {
+        tool: "cursor",
+        toCreate: [
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "shared",
+            description: "new",
+            reason: "new",
+          },
+        ],
+        toUpdate: [],
+        toDelete: [],
+        toSkip: [],
+      };
+
+      await new SyncExecutor(mockAdapter, data).execute(diff);
+
+      const logged = logSpy.mock.calls
+        .map((c: unknown[]) => String(c[0] ?? ""))
+        .join("\n");
+      expect(logged).toMatch(/kept 1 existing \(local\)/);
+      expect(logged).toMatch(/overwrote 1 \(shared\)/);
+      logSpy.mockRestore();
+    });
+
     it("counts correctly with an invalid server in toUpdate + a valid create", async () => {
       const validCreate: MCPServer = {
         name: "good",

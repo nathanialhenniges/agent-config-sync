@@ -13,6 +13,10 @@ import type { MCPServer } from "@src/types/models.js";
 import { EnvVarTransformer } from "@src/utils/env-var-transformer.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import {
+  classifyMcpWrite,
+  type MCPWriteOptions,
+} from "@src/utils/mcp-merge.js";
 import { inferMCPType, populateCommonMCPFields } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
@@ -99,7 +103,10 @@ export class VSCodeAdapter extends BaseAdapter {
    * Write MCP servers under `servers` in `.vscode/mcp.json`, preserving the
    * top-level `inputs` array and any other keys. Emits `${env:VAR}` references.
    */
-  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+  override async writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult> {
     const mcpPath = await this.getMcpConfigPath();
     try {
       await fileOps.ensureDir(this.pathResolver.configDirAbsolute());
@@ -108,6 +115,17 @@ export class VSCodeAdapter extends BaseAdapter {
       const config: Record<string, unknown> = data ?? {};
       const existingServers =
         (config.servers as Record<string, Record<string, unknown>>) ?? {};
+
+      const report = classifyMcpWrite(
+        Object.keys(existingServers),
+        servers.map((s) => s.name),
+        options?.strategy,
+      );
+      // overwrite drops pre-existing target-only servers; merge keeps them.
+      if (options?.strategy === "overwrite") {
+        for (const name of Object.keys(existingServers))
+          delete existingServers[name];
+      }
 
       for (const server of servers) {
         const existing = existingServers[server.name] ?? {};
@@ -152,7 +170,7 @@ export class VSCodeAdapter extends BaseAdapter {
 
       config.servers = existingServers;
       await fileOps.writeJSON(mcpPath, config);
-      return { success: true, count: servers.length };
+      return { success: true, count: servers.length, ...report };
     } catch (error) {
       return {
         success: false,

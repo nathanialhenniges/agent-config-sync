@@ -10,6 +10,10 @@ import { atomicWrite } from "@src/utils/atomic-write.js";
 import { EnvVarTransformer } from "@src/utils/env-var-transformer.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import {
+  classifyMcpWrite,
+  type MCPWriteOptions,
+} from "@src/utils/mcp-merge.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
 
@@ -150,7 +154,10 @@ export class OpenCodeAdapter extends BaseAdapter {
    * - `command` is an array of strings
    * - Environment variables use {env:VAR} format
    */
-  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+  override async writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult> {
     const mcpConfigJsoncPath = await this.getMcpConfigPath();
 
     try {
@@ -162,8 +169,23 @@ export class OpenCodeAdapter extends BaseAdapter {
       let currentText = jsoncText || "{}";
       const currentConfig = config || {};
 
-      // Ensure mcp object exists by applying edit if needed
-      if (!currentConfig.mcp || typeof currentConfig.mcp !== "object") {
+      const existingMcp =
+        currentConfig.mcp && typeof currentConfig.mcp === "object"
+          ? (currentConfig.mcp as Record<string, unknown>)
+          : {};
+      const report = classifyMcpWrite(
+        Object.keys(existingMcp),
+        servers.map((s) => s.name),
+        options?.strategy,
+      );
+
+      // Reset the `mcp` object on overwrite (drops target-only servers); on
+      // merge, just ensure it exists.
+      if (
+        options?.strategy === "overwrite" ||
+        !currentConfig.mcp ||
+        typeof currentConfig.mcp !== "object"
+      ) {
         const edits = jsonc.modify(
           currentText,
           ["mcp"],
@@ -241,6 +263,7 @@ export class OpenCodeAdapter extends BaseAdapter {
       return {
         success: true,
         count: servers.length,
+        ...report,
       };
     } catch (error) {
       return {

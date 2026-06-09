@@ -19,6 +19,10 @@ import { atomicWrite } from "@src/utils/atomic-write.js";
 import { NotSupportError } from "@src/utils/errors.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import {
+  classifyMcpWrite,
+  type MCPWriteOptions,
+} from "@src/utils/mcp-merge.js";
 import { inferMCPType } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
@@ -318,7 +322,10 @@ export class CodexAdapter extends BaseAdapter {
   /**
    * Write MCP servers to config.toml
    */
-  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+  override async writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult> {
     const mcpConfigPath = await this.getMcpConfigPath();
 
     try {
@@ -336,6 +343,17 @@ export class CodexAdapter extends BaseAdapter {
       }
 
       const mcpServers = config.mcp_servers as Record<string, unknown>;
+
+      const report = classifyMcpWrite(
+        Object.keys(mcpServers),
+        servers.map((s) => s.name),
+        options?.strategy,
+      );
+      // overwrite drops pre-existing target-only servers (keeps other config
+      // sections like [tools]); merge keeps them.
+      if (options?.strategy === "overwrite") {
+        for (const name of Object.keys(mcpServers)) delete mcpServers[name];
+      }
 
       // Add/update each server
       for (const server of servers) {
@@ -420,6 +438,7 @@ export class CodexAdapter extends BaseAdapter {
       return {
         success: true,
         count: servers.length,
+        ...report,
       };
     } catch (error) {
       return {

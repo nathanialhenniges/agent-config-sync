@@ -612,6 +612,44 @@ Make a commit`,
       expect(serverConfig.args).toEqual(["--updated"]);
     });
 
+    it("merge (default): reports preserved (local-only) + clobbered (same-named)", async () => {
+      // Fixture .mcp.json holds postgres + sqlite. Write postgres (same-named) + new.
+      const res = await adapter.writeMCPServers([
+        { name: "postgres", type: "stdio", command: "updated", hash: "h1" },
+        { name: "fresh", type: "stdio", command: "x", hash: "h2" },
+      ]);
+
+      expect(res.clobbered).toEqual(["postgres"]);
+      expect(res.preserved).toEqual(["sqlite"]);
+      expect(res.removed).toEqual([]);
+
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, unknown>;
+      }>("/project/.mcp.json");
+      // sqlite (local-only) is kept; new one added.
+      expect(config!.mcpServers?.["sqlite"]).toBeDefined();
+      expect(config!.mcpServers?.["fresh"]).toBeDefined();
+    });
+
+    it("overwrite: drops target-only servers and reports them as removed", async () => {
+      const res = await adapter.writeMCPServers(
+        [{ name: "postgres", type: "stdio", command: "updated", hash: "h1" }],
+        { strategy: "overwrite" },
+      );
+
+      expect(res.clobbered).toEqual(["postgres"]);
+      expect(res.removed).toEqual(["sqlite"]);
+      expect(res.preserved).toEqual([]);
+
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, unknown>;
+      }>("/project/.mcp.json");
+      // sqlite (local-only) is dropped; only source servers remain.
+      expect(config!.mcpServers?.["sqlite"]).toBeUndefined();
+      expect(config!.mcpServers?.["postgres"]).toBeDefined();
+      expect(Object.keys(config!.mcpServers ?? {})).toEqual(["postgres"]);
+    });
+
     it("should handle servers without optional fields", async () => {
       const servers: MCPServer[] = [
         {

@@ -308,7 +308,7 @@ export class SyncExecutor {
    */
   private async writeItems(
     itemTypeName: string,
-    writeFn: () => Promise<{ success: boolean; count: number; error?: string }>,
+    writeFn: () => Promise<WriteResult>,
     createCount: number,
     updateCount: number,
     result: SyncResult,
@@ -321,6 +321,24 @@ export class SyncExecutor {
         if (writeResult.count > 0) {
           result.created += createCount;
           result.updated += updateCount;
+        }
+        // Surface the MCP merge report so the user sees what was kept vs.
+        // overwritten vs. removed (only MCP writes populate these).
+        const { preserved, clobbered, removed } = writeResult;
+        if (preserved?.length) {
+          console.log(
+            `   ${result.tool} ${itemTypeName}: kept ${preserved.length} existing (${preserved.join(", ")})`,
+          );
+        }
+        if (clobbered?.length) {
+          console.log(
+            `   ${result.tool} ${itemTypeName}: overwrote ${clobbered.length} (${clobbered.join(", ")})`,
+          );
+        }
+        if (removed?.length) {
+          console.log(
+            `   ${result.tool} ${itemTypeName}: removed ${removed.length} (${removed.join(", ")})`,
+          );
         }
       } else {
         // Skip gracefully if the tool doesn't support this feature (WARNING level)

@@ -153,6 +153,13 @@ and they are emitted verbatim (not env-var transformed). OAuth client credential
 in Claude Code's `.mcp.json`; converging an OAuth server into Claude Code writes it as a plain remote
 server and warns that the credentials were not written.
 
+**MCP write contract (merge vs. overwrite).** Writing MCP servers **merges** by default: a target's
+own local-only servers are **preserved**, and a server whose name matches a source server is
+**clobbered** (source wins). Each sync reports what it kept vs. overwrote (e.g. `cursor MCP servers:
+kept 1 existing (linear); overwrote 1 (context7)`). To fully mirror a target — i.e. also remove its
+local-only servers — use `acs sync --prune`, which surfaces those deletions in the plan you approve
+(acs is plan-first, so it never silently drops a server you didn't see).
+
 > **Claude MCP scopes:** Claude stores MCP servers in three places — user/local in `~/.claude.json`
 > (incl. per-project under `projects["<path>"].mcpServers`) and project-shared in `.mcp.json`.
 > `acs` reads the local-scope `projects[...]` entries too, which many tools miss.

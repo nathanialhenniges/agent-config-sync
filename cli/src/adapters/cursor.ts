@@ -10,6 +10,10 @@ import type { MCPServer, MCPOAuth } from "@src/types/models.js";
 import { EnvVarTransformer } from "@src/utils/env-var-transformer.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import {
+  classifyMcpWrite,
+  type MCPWriteOptions,
+} from "@src/utils/mcp-merge.js";
 import { inferMCPType, populateCommonMCPFields } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
@@ -104,7 +108,10 @@ export class CursorAdapter extends BaseAdapter {
    * Write MCP servers to .cursor/mcp.json
    * Cursor uses mcpServers field and supports stdio, HTTP, OAuth
    */
-  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+  override async writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult> {
     const mcpJsonPath = await this.getMcpConfigPath();
 
     try {
@@ -115,8 +122,15 @@ export class CursorAdapter extends BaseAdapter {
       const existingConfig = await fileOps.readJSON<{
         mcpServers?: Record<string, unknown>;
       }>(mcpJsonPath);
+      const existing = existingConfig?.mcpServers ?? {};
+      const report = classifyMcpWrite(
+        Object.keys(existing),
+        servers.map((s) => s.name),
+        options?.strategy,
+      );
+      // merge keeps pre-existing target-only servers; overwrite drops them.
       const config: { mcpServers: Record<string, unknown> } = {
-        mcpServers: existingConfig?.mcpServers || {},
+        mcpServers: options?.strategy === "overwrite" ? {} : { ...existing },
       };
 
       // Add/update servers
@@ -164,6 +178,7 @@ export class CursorAdapter extends BaseAdapter {
       return {
         success: true,
         count: servers.length,
+        ...report,
       };
     } catch (error) {
       return {

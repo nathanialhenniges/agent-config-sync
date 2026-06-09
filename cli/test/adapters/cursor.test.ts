@@ -292,6 +292,49 @@ describe("CursorAdapter", () => {
       );
     });
 
+    it("merge keeps target-only servers, overwrite drops them (with report)", async () => {
+      mockFs.restore();
+      mockFs({
+        "/project": {
+          ".cursor": {
+            "mcp.json": JSON.stringify({
+              mcpServers: {
+                keep: { command: "local-only" },
+                shared: { command: "old" },
+              },
+            }),
+          },
+        },
+      });
+      const a = new CursorAdapter({
+        tool: "cursor",
+        baseDir: "/project",
+        level: "project",
+      });
+
+      // merge (default): "shared" is overwritten, local-only "keep" preserved.
+      const merged = await a.writeMCPServers([
+        { name: "shared", type: "stdio", command: "new", hash: "h" },
+      ]);
+      expect(merged.clobbered).toEqual(["shared"]);
+      expect(merged.preserved).toEqual(["keep"]);
+      let cfg = JSON.parse(
+        await readFile("/project/.cursor/mcp.json", "utf-8"),
+      );
+      expect(cfg.mcpServers.keep).toBeDefined();
+
+      // overwrite: local-only "keep" is dropped and reported as removed.
+      const ow = await a.writeMCPServers(
+        [{ name: "shared", type: "stdio", command: "new2", hash: "h2" }],
+        { strategy: "overwrite" },
+      );
+      expect(ow.removed).toEqual(["keep"]);
+      expect(ow.preserved).toEqual([]);
+      cfg = JSON.parse(await readFile("/project/.cursor/mcp.json", "utf-8"));
+      expect(cfg.mcpServers.keep).toBeUndefined();
+      expect(Object.keys(cfg.mcpServers)).toEqual(["shared"]);
+    });
+
     it("should normalize bare env placeholders in headers and auth", async () => {
       const servers: MCPServer[] = [
         {

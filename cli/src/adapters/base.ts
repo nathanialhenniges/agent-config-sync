@@ -14,6 +14,7 @@ import * as fileOps from "@src/utils/file-ops.js";
 import { isSymlink } from "@src/utils/file-ops.js";
 import { parseFrontmatter } from "@src/utils/frontmatter.js";
 import { hashAgent, hashCommand, hashSkill } from "@src/utils/hash.js";
+import type { MCPWriteOptions } from "@src/utils/mcp-merge.js";
 import {
   readSupportFiles,
   writeSupportFiles,
@@ -41,6 +42,21 @@ export interface WriteResult {
   count: number;
   /** Error message if failed */
   error?: string;
+  /**
+   * MCP merge report — pre-existing target servers left untouched (merge).
+   * @since fork
+   */
+  preserved?: string[];
+  /**
+   * MCP merge report — pre-existing target servers replaced by a same-named
+   * source server (source wins). @since fork
+   */
+  clobbered?: string[];
+  /**
+   * MCP merge report — pre-existing target-only servers removed by an
+   * `overwrite` write. @since fork
+   */
+  removed?: string[];
 }
 
 /**
@@ -167,7 +183,10 @@ export interface ToolAdapter {
    * @param servers - MCP servers to write
    * @returns Write result
    */
-  writeMCPServers(servers: MCPServer[]): Promise<WriteResult>;
+  writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult>;
 
   /**
    * Write agents to the tool's configuration
@@ -246,7 +265,10 @@ export abstract class BaseAdapter implements ToolAdapter {
   abstract getConfigPaths(): string[];
   abstract getMCPConfigPaths(): string[];
   abstract readMCPServers(): Promise<MCPServer[]>;
-  abstract writeMCPServers(servers: MCPServer[]): Promise<WriteResult>;
+  abstract writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult>;
   abstract deleteMCPServer(name: string): Promise<void>;
 
   /**

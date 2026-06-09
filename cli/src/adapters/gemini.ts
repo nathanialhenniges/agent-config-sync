@@ -15,6 +15,10 @@ import type { MCPServer } from "@src/types/models.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import {
+  classifyMcpWrite,
+  type MCPWriteOptions,
+} from "@src/utils/mcp-merge.js";
 import { inferMCPType, populateCommonMCPFields } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
@@ -147,7 +151,10 @@ export class GeminiAdapter extends BaseAdapter {
    * Write MCP servers under `mcpServers` in `.gemini/settings.json`, preserving
    * all other settings and any unknown per-server fields.
    */
-  override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
+  override async writeMCPServers(
+    servers: MCPServer[],
+    options?: MCPWriteOptions,
+  ): Promise<WriteResult> {
     const settingsPath = await this.getMcpConfigPath();
     try {
       await fileOps.ensureDir(this.pathResolver.configDirAbsolute());
@@ -155,6 +162,16 @@ export class GeminiAdapter extends BaseAdapter {
         (await fileOps.readJSON<Record<string, unknown>>(settingsPath)) ?? {};
       const mcpServers =
         (settings.mcpServers as Record<string, Record<string, unknown>>) ?? {};
+
+      const report = classifyMcpWrite(
+        Object.keys(mcpServers),
+        servers.map((s) => s.name),
+        options?.strategy,
+      );
+      // overwrite drops pre-existing target-only servers; merge keeps them.
+      if (options?.strategy === "overwrite") {
+        for (const name of Object.keys(mcpServers)) delete mcpServers[name];
+      }
 
       for (const server of servers) {
         const existing = mcpServers[server.name] ?? {};
@@ -195,7 +212,7 @@ export class GeminiAdapter extends BaseAdapter {
 
       settings.mcpServers = mcpServers;
       await fileOps.writeJSON(settingsPath, settings);
-      return { success: true, count: servers.length };
+      return { success: true, count: servers.length, ...report };
     } catch (error) {
       return {
         success: false,
