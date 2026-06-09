@@ -4,7 +4,7 @@
  */
 
 import { Command } from "commander";
-import packageJson from "../../package.json";
+import packageJson from "../package.json";
 import { createCleanCommand } from "./commands/clean.js";
 import { createDoctorCommand } from "./commands/doctor.js";
 import { createHooksCommand } from "./commands/hooks.js";
