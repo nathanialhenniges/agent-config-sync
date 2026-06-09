@@ -3,6 +3,8 @@
  * Defines Skills, Agents, and MCP Server structures
  */
 
+import type { ToolName } from "@src/types/config.js";
+
 /**
  * Base interface for content-based configuration items
  * DRY: Shared structure for Skill, Agent, and Command
@@ -116,6 +118,16 @@ export interface MCPServer {
    * taking precedence. @since fork
    */
   extra?: Record<string, unknown>;
+
+  /**
+   * The tool `extra` was captured from. Origin metadata — NOT a config field,
+   * never emitted into any written config and never hashed. Used to gate write:
+   * `extra` is only re-emitted by the adapter whose tool matches `extraFrom`, so
+   * tool-specific keys (e.g. Gemini's `trust`/`includeTools`) survive a same-tool
+   * round-trip but never leak into a different tool's config (e.g. Codex). When
+   * `extra` is empty/absent, `extraFrom` is left unset. @since fork
+   */
+  extraFrom?: ToolName;
 
   /** SHA256 hash of server configuration */
   hash: string;

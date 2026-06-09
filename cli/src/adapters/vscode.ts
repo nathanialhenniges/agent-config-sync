@@ -73,7 +73,9 @@ export class VSCodeAdapter extends BaseAdapter {
       const type = inferMCPType(rawConfig);
 
       const server: MCPServer = { name, type, hash: "" };
-      populateCommonMCPFields(server, rawConfig);
+      // Tag origin so `extra` is only re-emitted by this tool (never leaked
+      // cross-tool on write).
+      populateCommonMCPFields(server, rawConfig, [], this.config.tool);
       // Normalize env-var syntax (${env:VAR} -> ${VAR}).
       if (server.env) {
         server.env = EnvVarTransformer.fromVSCode(server.env) as Record<
@@ -111,9 +113,14 @@ export class VSCodeAdapter extends BaseAdapter {
         const existing = existingServers[server.name] ?? {};
         // Merge the target's existing entry with the source's carried-through
         // fields (source wins), then reset the managed connection fields.
+        // Origin-gate the source `extra`: only re-emit it when it came from THIS
+        // tool, so a different tool's keys never leak in. The target's own
+        // existing keys are always preserved.
         const serverConfig: Record<string, unknown> = {
           ...existing,
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
         for (const k of ["command", "args", "env", "url", "headers"]) {
           delete serverConfig[k];

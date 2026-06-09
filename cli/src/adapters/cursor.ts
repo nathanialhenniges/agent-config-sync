@@ -66,8 +66,9 @@ export class CursorAdapter extends BaseAdapter {
           hash: "",
         };
 
-        // DRY: Use shared field population
-        populateCommonMCPFields(server, rawConfig);
+        // DRY: Use shared field population. Tag origin so `extra` is only
+        // re-emitted by this tool (never leaked cross-tool on write).
+        populateCommonMCPFields(server, rawConfig, [], this.config.tool);
 
         // Handle Cursor-specific auth format
         if (rawConfig.auth && typeof rawConfig.auth === "object") {
@@ -121,8 +122,12 @@ export class CursorAdapter extends BaseAdapter {
       // Add/update servers
       for (const server of servers) {
         // Start from carried-through unknown fields; known fields win.
+        // Origin-gate `extra`: only re-emit it when it was captured from THIS
+        // tool, so tool-specific keys never leak cross-tool.
         const serverConfig: Record<string, unknown> = {
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
 
         // Add fields based on server configuration

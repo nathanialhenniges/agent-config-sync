@@ -61,6 +61,7 @@ import { t } from "@src/utils/i18n.js";
 import {
   acquireLock,
   getSyncLockPath,
+  releaseLockSync,
   LockError,
   type LockHandle,
 } from "@src/utils/lockfile.js";
@@ -70,6 +71,7 @@ import {
   debugObject,
   debugTiming,
 } from "@src/utils/logger.js";
+import { partitionValidMCPServers } from "@src/utils/mcp-schema.js";
 import { SyncUI } from "@src/utils/sync-ui.js";
 
 /**
@@ -879,6 +881,17 @@ async function finalizeSyncResults(
 ): Promise<boolean> {
   const { sourceData, projectDir } = context;
 
+  // The executor schema-validates MCP servers and silently skips malformed ones
+  // rather than writing broken entries. The manifest is a best-effort record of
+  // what was actually written, so it must not claim an invalid (skipped) server
+  // was created/updated. Only MCP names that pass validation are recorded; all
+  // other item types pass through unchanged.
+  const validMcpNames = new Set(
+    partitionValidMCPServers(sourceData.mcpServers).valid.map((s) => s.name),
+  );
+  const wasWritten = (op: { itemType: ItemType; name: string }): boolean =>
+    op.itemType !== "mcp" || validMcpNames.has(op.name);
+
   // Update manifest for each successful target
   for (const [toolName, result] of Object.entries(results)) {
     if (!result || !result.success) continue;
@@ -896,12 +909,12 @@ async function finalizeSyncResults(
     );
 
     const operations: SyncOperations = {
-      created: diff.toCreate.map((op) => ({
+      created: diff.toCreate.filter(wasWritten).map((op) => ({
         type: op.itemType,
         name: op.name,
         hash: sourceDataObj.getHash(op.itemType, op.name),
       })),
-      updated: diff.toUpdate.map((op) => ({
+      updated: diff.toUpdate.filter(wasWritten).map((op) => ({
         type: op.itemType,
         name: op.name,
         hash: sourceDataObj.getHash(op.itemType, op.name),
@@ -948,9 +961,12 @@ export async function syncCommand(options: {
   // manual one can't interleave and corrupt the manifest. Dry-runs are
   // read-only, so they skip the lock.
   let lock: LockHandle | undefined;
+  // Detaches the process-level cleanup handlers; no-op until the lock is held.
+  let detachLockCleanup: () => void = () => {};
   if (!options.dryRun) {
     try {
       lock = await acquireLock(getSyncLockPath(projectDir));
+      detachLockCleanup = registerLockCleanup(lock.path);
     } catch (error) {
       endTiming();
       SyncUI.showError(
@@ -1044,6 +1060,9 @@ export async function syncCommand(options: {
     }
     exitCode = 1;
   } finally {
+    // Detach the exit/signal safety net first so a normal release doesn't race
+    // a redundant sync removal, then release asynchronously as usual.
+    detachLockCleanup();
     if (lock) await lock.release();
     endTiming();
   }
@@ -1051,6 +1070,44 @@ export async function syncCommand(options: {
   if (exitCode !== 0) {
     process.exit(exitCode);
   }
+}
+
+/**
+ * Register synchronous cleanup so the sync lock is never leaked when the
+ * process exits abnormally.
+ *
+ * The normal happy path releases the lock in `syncCommand`'s `finally`, but two
+ * paths bypass it: helpers like `ensureConfig`/`displayValidationErrors` can
+ * call `process.exit()` directly, and a Ctrl-C (SIGINT) during the confirm
+ * prompt terminates the process before the `finally` runs. `process.on("exit")`
+ * can only do synchronous work, so we drop the lock with the synchronous
+ * `releaseLockSync`. SIGINT/SIGTERM are not fatal by default once a listener is
+ * attached, so we remove the lock and then exit with the conventional
+ * 128+signal code.
+ *
+ * @returns a detach function that removes the handlers; safe to call once on
+ *   the normal path. `releaseLockSync` is idempotent, so a double removal (e.g.
+ *   detach racing a signal) is harmless.
+ */
+function registerLockCleanup(lockPath: string): () => void {
+  const onExit = (): void => {
+    releaseLockSync(lockPath);
+  };
+  const onSignal = (signal: NodeJS.Signals): void => {
+    releaseLockSync(lockPath);
+    // 128 + signal number is the conventional exit code for signal death.
+    process.exit(signal === "SIGTERM" ? 143 : 130);
+  };
+
+  process.once("exit", onExit);
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+
+  return () => {
+    process.removeListener("exit", onExit);
+    process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+  };
 }
 
 export function createSyncCommand(): Command {

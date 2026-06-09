@@ -1,6 +1,6 @@
 import path from "node:path";
 import mockFs from "mock-fs";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { ClaudeCodeAdapter } from "@src/adapters/claude-code.js";
 import type { MCPServer } from "@src/types/models.js";
 import * as fileOps from "@src/utils/file-ops.js";
@@ -482,6 +482,7 @@ Make a commit`,
           type: "stdio",
           command: "npx",
           extra: { disabled: false, note: "keep me" },
+          extraFrom: "claude-code",
           hash: "ex-1",
         },
       ];
@@ -496,6 +497,69 @@ Make a commit`,
       expect(sc.type).toBeUndefined(); // stdio carries no type field
       expect(sc.disabled).toBe(false);
       expect(sc.note).toBe("keep me");
+    });
+
+    it("should NOT emit `extra` captured from a different tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "fromgemini",
+          type: "stdio",
+          command: "npx",
+          // captured from Gemini — Claude Code must not write Gemini's keys
+          extra: { trust: true, includeTools: ["x"] },
+          extraFrom: "gemini",
+          hash: "ex-2",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, Record<string, unknown>>;
+      }>("/project/.mcp.json");
+
+      const sc = config!.mcpServers!["fromgemini"]!;
+      expect(sc.command).toBe("npx");
+      expect(sc.trust).toBeUndefined();
+      expect(sc.includeTools).toBeUndefined();
+    });
+
+    it("warns and drops the auth block when writing an oauth server", async () => {
+      const warnings: string[] = [];
+      const spy = vi
+        .spyOn(console, "warn")
+        .mockImplementation((msg: unknown) => {
+          warnings.push(String(msg));
+        });
+
+      const servers: MCPServer[] = [
+        {
+          name: "oauthy",
+          type: "oauth",
+          url: "https://oauth.example.com/mcp",
+          auth: {
+            client_id: "cid",
+            client_secret: "secret",
+          },
+          hash: "oa-1",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      spy.mockRestore();
+
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, Record<string, unknown>>;
+      }>("/project/.mcp.json");
+
+      const sc = config!.mcpServers!["oauthy"]!;
+      // url written so the server is still reachable, but no auth block leaks in
+      expect(sc.url).toBe("https://oauth.example.com/mcp");
+      expect(sc.type).toBe("http");
+      expect(sc.auth).toBeUndefined();
+      // a clear warning is surfaced
+      expect(
+        warnings.some((w) => w.includes("OAuth") && w.includes("oauthy")),
+      ).toBe(true);
     });
 
     it("should preserve existing servers when adding new ones", async () => {

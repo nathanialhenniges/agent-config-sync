@@ -140,11 +140,18 @@ Before writing, every MCP server is validated against its declared transport —
 warning** rather than emitted as a broken entry (e.g. an empty `"name": {}`). Valid servers in the
 same run are still synced.
 
-`sse` is a **first-class transport**: tools that distinguish it natively (VS Code's `type: "sse"`,
-Gemini's bare `url` vs `httpUrl`, Claude Code's `type: "sse"`) keep it on a round-trip instead of
-collapsing it to `http`. Any unknown / tool-specific per-server fields you hand-author (e.g.
-`trust`, `timeout`, `disabled`) are **carried through verbatim** rather than dropped during
-normalization.
+`sse` is a **first-class transport** on the tools that distinguish it natively — VS Code (`type: "sse"`),
+Gemini (bare `url` vs `httpUrl`), and Claude Code (`type: "sse"`) — which keep it across a round-trip
+instead of collapsing it to `http`. **Codex and OpenCode have no native SSE transport**, so an SSE
+server compiled into those uses their remote (`url`) form; round-tripping it back reads as `http`.
+
+Unknown / tool-specific per-server fields you hand-author (e.g. `trust`, `timeout`, `disabled`) are
+**preserved across a same-tool round-trip** rather than dropped during normalization. To avoid
+polluting other tools' configs, these carried-through fields are **origin-tagged** and only re-emitted
+when writing back to the tool they came from — they are not copied into a different target's format,
+and they are emitted verbatim (not env-var transformed). OAuth client credentials cannot be expressed
+in Claude Code's `.mcp.json`; converging an OAuth server into Claude Code writes it as a plain remote
+server and warns that the credentials were not written.
 
 > **Claude MCP scopes:** Claude stores MCP servers in three places — user/local in `~/.claude.json`
 > (incl. per-project under `projects["<path>"].mcpServers`) and project-shared in `.mcp.json`.

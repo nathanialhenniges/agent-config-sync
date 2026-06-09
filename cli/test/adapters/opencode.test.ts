@@ -580,6 +580,60 @@ describe("OpenCodeAdapter", () => {
       expect(oauth?.auth?.client_secret).toBe("${CLIENT_SECRET}");
       expect(oauth?.auth?.scopes).toEqual(["tools:read", "tools:write"]);
     });
+
+    it("carries an unknown key into extra (with origin) and re-writes it (same tool)", async () => {
+      mockFs.restore();
+      mockFs({
+        "/project": {
+          "opencode.json": `{
+  "mcp": {
+    "svc": {
+      "type": "local",
+      "command": ["npx", "server"],
+      "startup_timeout_ms": 30000
+    }
+  }
+}`,
+        },
+      });
+
+      const a = new OpenCodeAdapter({
+        tool: "opencode",
+        baseDir: "/project",
+        level: "project",
+      });
+
+      const read = await a.readMCPServers();
+      const svc = read.find((s) => s.name === "svc")!;
+      expect(svc.extra).toEqual({ startup_timeout_ms: 30000 });
+      expect(svc.extraFrom).toBe("opencode");
+
+      await a.writeMCPServers(read);
+      const jsoncText = await readFile("/project/opencode.json", "utf-8");
+      const config = jsonc.parse(jsoncText);
+      // same-tool round-trip re-emits the unknown key
+      expect(config.mcp.svc.startup_timeout_ms).toBe(30000);
+    });
+
+    it("does NOT re-write extra captured from a different tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "fromgemini",
+          type: "stdio",
+          command: "npx",
+          extra: { trust: true, includeTools: ["x"] },
+          extraFrom: "gemini",
+          hash: "h",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const jsoncText = await readFile("/project/opencode.jsonc", "utf-8");
+      const config = jsonc.parse(jsoncText);
+      expect(config.mcp.fromgemini).toBeDefined();
+      expect(config.mcp.fromgemini.trust).toBeUndefined();
+      expect(config.mcp.fromgemini.includeTools).toBeUndefined();
+    });
   });
 
   describe("Agents", () => {

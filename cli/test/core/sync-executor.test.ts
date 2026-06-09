@@ -158,6 +158,128 @@ describe("SyncExecutor", () => {
       expect(mockAdapter.writeMCPServers).toHaveBeenCalledWith([validServer]);
     });
 
+    it("counts correctly with an invalid server in toUpdate + a valid create", async () => {
+      const validCreate: MCPServer = {
+        name: "good",
+        type: "stdio",
+        command: "npx",
+        hash: "h-good",
+      };
+      const invalidUpdate: MCPServer = {
+        // stdio with no command -> invalid, should be skipped
+        name: "broken",
+        type: "stdio",
+        hash: "h-broken",
+      };
+      const data = new SourceData([], [validCreate, invalidUpdate], [], []);
+
+      const diff: DiffResult = {
+        tool: "cursor",
+        toCreate: [
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "good",
+            description: "new",
+            reason: "new",
+          },
+        ],
+        toUpdate: [
+          {
+            type: "update",
+            itemType: "mcp",
+            name: "broken",
+            description: "modified",
+            reason: "modified",
+            oldHash: "old",
+            newHash: "new",
+          },
+        ],
+        toDelete: [],
+        toSkip: [],
+      };
+
+      const executor = new SyncExecutor(mockAdapter, data);
+      const result = await executor.execute(diff);
+
+      expect(result.success).toBe(true);
+      expect(result.created).toBe(1); // only the valid create
+      expect(result.updated).toBe(0); // the invalid update is skipped
+      // Writer only ever sees the valid server.
+      expect(mockAdapter.writeMCPServers).toHaveBeenCalledWith([validCreate]);
+    });
+
+    it("counts correctly with valid in both create and update + one invalid", async () => {
+      const validCreate: MCPServer = {
+        name: "create-ok",
+        type: "stdio",
+        command: "npx",
+        hash: "h1",
+      };
+      const validUpdate: MCPServer = {
+        name: "update-ok",
+        type: "stdio",
+        command: "npx",
+        hash: "h2",
+      };
+      const invalidCreate: MCPServer = {
+        name: "create-bad",
+        type: "stdio", // no command -> invalid
+        hash: "h3",
+      };
+      const data = new SourceData(
+        [],
+        [validCreate, validUpdate, invalidCreate],
+        [],
+        [],
+      );
+
+      const diff: DiffResult = {
+        tool: "cursor",
+        toCreate: [
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "create-ok",
+            description: "new",
+            reason: "new",
+          },
+          {
+            type: "create",
+            itemType: "mcp",
+            name: "create-bad",
+            description: "new",
+            reason: "new",
+          },
+        ],
+        toUpdate: [
+          {
+            type: "update",
+            itemType: "mcp",
+            name: "update-ok",
+            description: "modified",
+            reason: "modified",
+            oldHash: "old",
+            newHash: "new",
+          },
+        ],
+        toDelete: [],
+        toSkip: [],
+      };
+
+      const executor = new SyncExecutor(mockAdapter, data);
+      const result = await executor.execute(diff);
+
+      expect(result.success).toBe(true);
+      expect(result.created).toBe(1); // create-ok only (create-bad skipped)
+      expect(result.updated).toBe(1); // update-ok
+      // Writer sees only valid servers (order: creates then updates).
+      expect(mockAdapter.writeMCPServers).toHaveBeenCalledWith([
+        validCreate,
+        validUpdate,
+      ]);
+    });
+
     it("should execute sync with UPDATE operations", async () => {
       const diff: DiffResult = {
         tool: "cursor",

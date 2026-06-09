@@ -19,6 +19,14 @@ describe("inferMCPType", () => {
   it("ignores an unrecognized type and uses heuristics", () => {
     expect(inferMCPType({ type: "weird", command: "npx" })).toBe("stdio");
   });
+
+  it("lets an explicit type win over an auth block (http, not oauth)", () => {
+    // A server declaring `type: "http"` while also carrying an `auth` block is
+    // http — the explicit transport wins over the oauth heuristic.
+    expect(inferMCPType({ type: "http", url: "https://x", auth: {} })).toBe(
+      "http",
+    );
+  });
 });
 
 describe("populateCommonMCPFields", () => {
@@ -64,5 +72,24 @@ describe("populateCommonMCPFields", () => {
     const server = base();
     populateCommonMCPFields(server, { command: "npx" });
     expect(server.extra).toBeUndefined();
+  });
+
+  it("tags `extraFrom` with the owner tool when `extra` is captured", () => {
+    const server = base();
+    populateCommonMCPFields(
+      server,
+      { command: "npx", trust: true },
+      [],
+      "gemini",
+    );
+    expect(server.extra).toEqual({ trust: true });
+    expect(server.extraFrom).toBe("gemini");
+  });
+
+  it("leaves `extraFrom` unset when `extra` is empty even if owner given", () => {
+    const server = base();
+    populateCommonMCPFields(server, { command: "npx" }, [], "gemini");
+    expect(server.extra).toBeUndefined();
+    expect(server.extraFrom).toBeUndefined();
   });
 });

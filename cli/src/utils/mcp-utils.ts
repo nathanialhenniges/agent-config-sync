@@ -5,6 +5,7 @@
  * DRY: Centralizes MCP type inference to eliminate duplicate logic in adapters
  */
 
+import type { ToolName } from "@src/types/config.js";
 import type { MCPServer, MCPType } from "@src/types/models.js";
 
 /**
@@ -58,11 +59,15 @@ const RESERVED_MCP_KEYS = [
  * @param rawConfig - Raw configuration object
  * @param consumedKeys - extra raw keys the calling adapter maps itself (e.g.
  *   Gemini's `httpUrl`), so they are not duplicated into `extra`
+ * @param ownerTool - the tool this config was read from. When `extra` ends up
+ *   non-empty, `server.extraFrom` is tagged with this so the write side can
+ *   origin-gate it (only re-emit `extra` for the same tool, never cross-tool).
  */
 export function populateCommonMCPFields(
   server: MCPServer,
   rawConfig: Record<string, unknown>,
   consumedKeys: string[] = [],
+  ownerTool?: ToolName,
 ): void {
   if (rawConfig.command) {
     server.command = rawConfig.command as string;
@@ -89,5 +94,6 @@ export function populateCommonMCPFields(
   }
   if (Object.keys(extra).length > 0) {
     server.extra = extra;
+    if (ownerTool) server.extraFrom = ownerTool;
   }
 }

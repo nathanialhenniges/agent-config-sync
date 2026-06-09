@@ -614,5 +614,57 @@ Command content`,
       expect(oauth?.auth?.client_secret).toBe("secret");
       expect(oauth?.auth?.scopes).toEqual(["read", "write"]);
     });
+
+    it("carries an unknown key into extra (with origin) and re-writes it (same tool)", async () => {
+      mockFs.restore();
+      mockFs({
+        "/project": {
+          ".cursor": {
+            "mcp.json": JSON.stringify({
+              mcpServers: {
+                svc: { command: "npx", startup_timeout_ms: 30000 },
+              },
+            }),
+          },
+        },
+      });
+
+      const a = new CursorAdapter({
+        tool: "cursor",
+        baseDir: "/project",
+        level: "project",
+      });
+
+      const read = await a.readMCPServers();
+      const svc = read.find((s) => s.name === "svc")!;
+      expect(svc.extra).toEqual({ startup_timeout_ms: 30000 });
+      expect(svc.extraFrom).toBe("cursor");
+
+      await a.writeMCPServers(read);
+      const mcpJson = await readFile("/project/.cursor/mcp.json", "utf-8");
+      const config = JSON.parse(mcpJson);
+      // same-tool round-trip re-emits the unknown key
+      expect(config.mcpServers.svc.startup_timeout_ms).toBe(30000);
+    });
+
+    it("does NOT re-write extra captured from a different tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "fromgemini",
+          type: "stdio",
+          command: "npx",
+          extra: { trust: true, includeTools: ["x"] },
+          extraFrom: "gemini",
+          hash: "h",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const mcpJson = await readFile("/project/.cursor/mcp.json", "utf-8");
+      const config = JSON.parse(mcpJson);
+      expect(config.mcpServers.fromgemini.command).toBe("npx");
+      expect(config.mcpServers.fromgemini.trust).toBeUndefined();
+      expect(config.mcpServers.fromgemini.includeTools).toBeUndefined();
+    });
   });
 });

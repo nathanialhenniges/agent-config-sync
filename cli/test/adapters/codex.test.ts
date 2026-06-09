@@ -172,6 +172,105 @@ http_headers = { "X-Figma-Region" = "us-east-1" }`;
       expect(servers).toEqual([]);
     });
 
+    it("honors an explicit transport type and keeps `type` out of extra", async () => {
+      mockFs.restore();
+      mockFs({
+        [baseDir]: {
+          ".codex": {
+            "config.toml": `[mcp_servers.stream]
+type = "sse"
+url = "https://x/sse"`,
+          },
+        },
+      });
+
+      const servers = await adapter.readMCPServers();
+
+      const stream = servers.find((s) => s.name === "stream")!;
+      // inferMCPType honors the explicit `type` consistently (no hand-rolled
+      // url-only inference that would have said "http").
+      expect(stream.type).toBe("sse");
+      expect(stream.url).toBe("https://x/sse");
+      // `type` is reserved -> never captured into extra (so it can't be
+      // re-written inconsistently).
+      expect(stream.extra?.type).toBeUndefined();
+      expect(stream.extra).toBeUndefined();
+    });
+
+    it("re-writes a read sse server without a spurious `type` from extra", async () => {
+      mockFs.restore();
+      mockFs({
+        [baseDir]: {
+          ".codex": {
+            "config.toml": `[mcp_servers.stream]
+type = "sse"
+url = "https://x/sse"`,
+          },
+        },
+      });
+
+      const read = await adapter.readMCPServers();
+      await adapter.writeMCPServers(read);
+
+      const configContent = await readFile(
+        `${baseDir}/.codex/config.toml`,
+        "utf-8",
+      );
+      // Codex has no native sse transport: the server round-trips as a bare url
+      // (http-equivalent) with NO leftover `type` key carried via extra.
+      expect(configContent).toContain('url = "https://x/sse"');
+      expect(configContent).not.toMatch(/type\s*=/);
+    });
+
+    it("carries an unknown key into extra (with origin) and re-writes it (same tool)", async () => {
+      mockFs.restore();
+      mockFs({
+        [baseDir]: {
+          ".codex": {
+            "config.toml": `[mcp_servers.svc]
+command = "npx"
+startup_timeout_ms = 30000`,
+          },
+        },
+      });
+
+      const read = await adapter.readMCPServers();
+      const svc = read.find((s) => s.name === "svc")!;
+      expect(svc.extra).toEqual({ startup_timeout_ms: 30000 });
+      expect(svc.extraFrom).toBe("codex");
+
+      await adapter.writeMCPServers(read);
+      const configContent = await readFile(
+        `${baseDir}/.codex/config.toml`,
+        "utf-8",
+      );
+      // same-tool round-trip re-emits the unknown key (TOML may render the
+      // integer with digit-group underscores, e.g. 30_000).
+      expect(configContent).toMatch(/startup_timeout_ms\s*=\s*30_?000/);
+    });
+
+    it("does NOT re-write extra captured from a different tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "fromgemini",
+          type: "stdio",
+          command: "npx",
+          extra: { trust: true, includeTools: ["x"] },
+          extraFrom: "gemini",
+          hash: "h",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const configContent = await readFile(
+        `${baseDir}/.codex/config.toml`,
+        "utf-8",
+      );
+      expect(configContent).toContain("[mcp_servers.fromgemini]");
+      expect(configContent).not.toMatch(/trust/);
+      expect(configContent).not.toMatch(/includeTools/);
+    });
+
     it("should write MCP servers to config.toml", async () => {
       const servers: MCPServer[] = [
         {

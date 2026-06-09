@@ -292,8 +292,9 @@ export class ClaudeCodeAdapter extends BaseAdapter {
         hash: "", // Will be computed
       };
 
-      // DRY: Use shared field population
-      populateCommonMCPFields(server, rawConfig);
+      // DRY: Use shared field population. Tag origin so `extra` is only
+      // re-emitted by this tool (never leaked cross-tool on write).
+      populateCommonMCPFields(server, rawConfig, [], this.config.tool);
 
       // Handle OAuth-specific auth field
       if (rawConfig.auth && typeof rawConfig.auth === "object") {
@@ -340,8 +341,12 @@ export class ClaudeCodeAdapter extends BaseAdapter {
       // Add/update servers
       for (const server of servers) {
         // Start from carried-through unknown fields; known fields win.
+        // Origin-gate `extra`: only re-emit it when it was captured from THIS
+        // tool, so tool-specific keys never leak cross-tool.
         const serverConfig: Record<string, unknown> = {
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
 
         if (server.type === "stdio") {
@@ -351,6 +356,20 @@ export class ClaudeCodeAdapter extends BaseAdapter {
           }
           if (server.args) {
             serverConfig.args = server.args;
+          }
+        } else if (server.type === "oauth") {
+          // Claude Code's `.mcp.json` cannot express OAuth client credentials.
+          // Write the url so the server is reachable, but warn that the `auth`
+          // block is dropped rather than silently emitting a wrong `http` type.
+          console.warn(
+            `⚠️  Claude Code's .mcp.json cannot express OAuth client credentials for MCP server '${server.name}'; writing it as a remote server and dropping the 'auth' block.`,
+          );
+          serverConfig.type = "http";
+          if (server.url) {
+            serverConfig.url = server.url;
+          }
+          if (server.headers) {
+            serverConfig.headers = server.headers;
           }
         } else {
           // Remote: Claude Code uses `type: "sse" | "http"` with a `url`.

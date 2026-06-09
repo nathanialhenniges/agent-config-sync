@@ -114,6 +114,10 @@ export class OpenCodeAdapter extends BaseAdapter {
       }
 
       // Carry through any unknown / tool-specific keys verbatim.
+      // NOTE: OpenCode has no native sse transport — a remote server is stored
+      // as a plain `url` ("remote" type, http-equivalent). An sse-typed source
+      // server is written here as http (see writeMCPServers), an inherent
+      // limitation of OpenCode's `type: "local" | "remote"` config.
       const reserved = new Set([
         "type",
         "command",
@@ -128,6 +132,8 @@ export class OpenCodeAdapter extends BaseAdapter {
       }
       if (Object.keys(extra).length > 0) {
         server.extra = extra;
+        // Tag origin so `extra` is only re-emitted by OpenCode itself.
+        server.extraFrom = this.config.tool;
       }
 
       server.hash = hashMCPServer(server);
@@ -175,12 +181,17 @@ export class OpenCodeAdapter extends BaseAdapter {
       // Add/update each server using targeted edits
       for (const server of servers) {
         // Start from carried-through unknown fields; known fields win.
+        // Origin-gate `extra`: only re-emit it when it was captured from THIS
+        // tool, so tool-specific keys never leak cross-tool.
         const serverConfig: Record<string, unknown> = {
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
 
         // Add type field (required for OpenCode)
-        // Map stdio -> "local", http/sse/oauth -> "remote"
+        // Map stdio -> "local", http/sse/oauth -> "remote". NOTE: sse collapses
+        // to "remote" (http-equivalent) — OpenCode has no native sse transport.
         serverConfig.type = server.type === "stdio" ? "local" : "remote";
 
         // Add other fields

@@ -125,6 +125,7 @@ describe("VSCodeAdapter", () => {
           type: "stdio",
           command: "node",
           extra: { gallery: true, dev: { watch: "src" } },
+          extraFrom: "vscode",
           hash: "h",
         },
       ];
@@ -136,10 +137,72 @@ describe("VSCodeAdapter", () => {
       expect(raw.servers.kept.dev).toEqual({ watch: "src" });
 
       const back = await adapter.readMCPServers();
-      expect(back.find((s) => s.name === "kept")!.extra).toEqual({
+      const kept = back.find((s) => s.name === "kept")!;
+      expect(kept.extra).toEqual({
         gallery: true,
         dev: { watch: "src" },
       });
+      // read tags origin with this adapter's tool
+      expect(kept.extraFrom).toBe("vscode");
+    });
+
+    it("tags `extraFrom` on read when extra is present", async () => {
+      mockFs({
+        "/p2": {
+          ".vscode": {
+            "mcp.json": JSON.stringify({
+              servers: { s: { type: "stdio", command: "x", trust: true } },
+            }),
+          },
+        },
+      });
+      const a = new VSCodeAdapter({
+        tool: "vscode",
+        baseDir: "/p2",
+        level: "project",
+      });
+      const servers = await a.readMCPServers();
+      expect(servers[0]!.extra).toEqual({ trust: true });
+      expect(servers[0]!.extraFrom).toBe("vscode");
+    });
+
+    it("emits `extra` when it came from THIS tool (same-tool round-trip)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "same",
+          type: "stdio",
+          command: "node",
+          extra: { gallery: true },
+          extraFrom: "vscode",
+          hash: "h",
+        },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.vscode/mcp.json", "utf-8"),
+      );
+      expect(raw.servers.same.gallery).toBe(true);
+    });
+
+    it("does NOT emit `extra` that came from a DIFFERENT tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "leaky",
+          type: "stdio",
+          command: "node",
+          // captured from Gemini — VS Code must not write Gemini's keys
+          extra: { trust: true, includeTools: ["x"] },
+          extraFrom: "gemini",
+          hash: "h",
+        },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.vscode/mcp.json", "utf-8"),
+      );
+      expect(raw.servers.leaky.command).toBe("node");
+      expect(raw.servers.leaky.trust).toBeUndefined();
+      expect(raw.servers.leaky.includeTools).toBeUndefined();
     });
   });
 

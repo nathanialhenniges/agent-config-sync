@@ -131,7 +131,9 @@ export class GeminiAdapter extends BaseAdapter {
       }
       const server: MCPServer = { name, type, hash: "" };
       // `httpUrl` is consumed here (mapped to url), so keep it out of `extra`.
-      populateCommonMCPFields(server, rawConfig, ["httpUrl"]);
+      // Tag origin so `extra` (e.g. `trust`/`includeTools`) is only re-emitted
+      // by Gemini itself, never leaked into another tool's config on write.
+      populateCommonMCPFields(server, rawConfig, ["httpUrl"], this.config.tool);
       if (!server.url && typeof rawConfig.httpUrl === "string") {
         server.url = rawConfig.httpUrl;
       }
@@ -158,9 +160,14 @@ export class GeminiAdapter extends BaseAdapter {
         const existing = mcpServers[server.name] ?? {};
         // Merge the target's existing entry with the source's carried-through
         // fields (source wins), then reset the managed connection fields.
+        // Origin-gate the source `extra`: only re-emit it when it came from THIS
+        // tool, so a different tool's keys never leak in. The target's own
+        // existing keys are always preserved.
         const serverConfig: Record<string, unknown> = {
           ...existing,
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
         // Reset managed connection fields; keep extras (trust, timeout, ...).
         for (const k of [

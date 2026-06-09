@@ -93,8 +93,9 @@ describe("GeminiAdapter", () => {
       const servers = await a.readMCPServers();
       expect(servers[0]!.type).toBe("sse");
       expect(servers[0]!.url).toBe("https://x/sse");
-      // unknown field carried through
+      // unknown field carried through + tagged with origin tool
       expect(servers[0]!.extra).toEqual({ trust: true });
+      expect(servers[0]!.extraFrom).toBe("gemini");
     });
   });
 
@@ -133,13 +134,14 @@ describe("GeminiAdapter", () => {
       expect(raw.mcpServers.r.httpUrl).toBe("https://x/mcp");
     });
 
-    it("emits `url` (not httpUrl) for sse servers and carries extra through", async () => {
+    it("emits `url` (not httpUrl) for sse servers and carries same-tool extra through", async () => {
       const servers: MCPServer[] = [
         {
           name: "stream",
           type: "sse",
           url: "https://x/sse",
           extra: { trust: true },
+          extraFrom: "gemini",
           hash: "h",
         },
       ];
@@ -150,6 +152,65 @@ describe("GeminiAdapter", () => {
       expect(raw.mcpServers.stream.url).toBe("https://x/sse");
       expect(raw.mcpServers.stream.httpUrl).toBeUndefined();
       expect(raw.mcpServers.stream.trust).toBe(true);
+    });
+
+    it("does NOT emit `extra` that came from a DIFFERENT tool (leak closed)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "leaky",
+          type: "stdio",
+          command: "node",
+          // captured from VS Code — Gemini must not write VS Code's keys
+          extra: { gallery: true, dev: { watch: "src" } },
+          extraFrom: "vscode",
+          hash: "h",
+        },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.gemini/settings.json", "utf-8"),
+      );
+      expect(raw.mcpServers.leaky.command).toBe("node");
+      expect(raw.mcpServers.leaky.gallery).toBeUndefined();
+      expect(raw.mcpServers.leaky.dev).toBeUndefined();
+    });
+
+    it("preserves the target's own existing keys while gating source extra", async () => {
+      mockFs({
+        "/pre": {
+          ".gemini": {
+            "settings.json": JSON.stringify({
+              mcpServers: {
+                srv: { command: "old", trust: true, timeout: 9000 },
+              },
+            }),
+          },
+        },
+      });
+      const a = new GeminiAdapter({
+        tool: "gemini",
+        baseDir: "/pre",
+        level: "project",
+      });
+      // Source server's extra came from a different tool -> must not be written,
+      // but the target's pre-existing `trust`/`timeout` keys are preserved.
+      await a.writeMCPServers([
+        {
+          name: "srv",
+          type: "stdio",
+          command: "new",
+          extra: { gallery: true },
+          extraFrom: "vscode",
+          hash: "h",
+        },
+      ]);
+      const raw = JSON.parse(
+        await readFile("/pre/.gemini/settings.json", "utf-8"),
+      );
+      expect(raw.mcpServers.srv.command).toBe("new");
+      expect(raw.mcpServers.srv.trust).toBe(true); // target's own key preserved
+      expect(raw.mcpServers.srv.timeout).toBe(9000); // target's own key preserved
+      expect(raw.mcpServers.srv.gallery).toBeUndefined(); // cross-tool extra blocked
     });
   });
 

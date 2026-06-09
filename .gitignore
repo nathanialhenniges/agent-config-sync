@@ -70,6 +70,7 @@ virtualenv
 .nox/
 .coverage
 .coverage.*
+coverage/
 htmlcov/
 .cache/
 .pytest_cache/

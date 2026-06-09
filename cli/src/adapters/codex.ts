@@ -19,6 +19,7 @@ import { atomicWrite } from "@src/utils/atomic-write.js";
 import { NotSupportError } from "@src/utils/errors.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
+import { inferMCPType } from "@src/utils/mcp-utils.js";
 import type { WriteResult } from "./base.js";
 import { BaseAdapter } from "./base.js";
 
@@ -200,11 +201,16 @@ export class CodexAdapter extends BaseAdapter {
 
       for (const [name, serverConfig] of Object.entries(mcpServers)) {
         const rawConfig = serverConfig as Record<string, unknown>;
-        const hasUrl = typeof rawConfig.url === "string";
 
+        // Honor an explicit `type` consistently via inferMCPType rather than a
+        // hand-rolled url-presence check. NOTE: Codex has no native sse/oauth
+        // transport — a remote server is stored as a plain `url` (http-
+        // equivalent). An authored `type = "sse"` therefore normalizes to sse
+        // here but is written back as a bare `url` (see writeMCPServers), which
+        // is an inherent limitation of Codex's config.toml format.
         const server: MCPServer = {
           name,
-          type: hasUrl ? "http" : "stdio",
+          type: inferMCPType(rawConfig),
           hash: "",
         };
 
@@ -271,8 +277,11 @@ export class CodexAdapter extends BaseAdapter {
           server.headers = headers;
         }
 
-        // Carry through any unknown / tool-specific keys verbatim.
+        // Carry through any unknown / tool-specific keys verbatim. `type` is
+        // reserved (consumed by inferMCPType above) so an explicit transport is
+        // never double-captured into `extra` and re-emitted inconsistently.
         const reserved = new Set([
+          "type",
           "command",
           "args",
           "url",
@@ -288,6 +297,8 @@ export class CodexAdapter extends BaseAdapter {
         }
         if (Object.keys(extra).length > 0) {
           server.extra = extra;
+          // Tag origin so `extra` is only re-emitted by Codex itself.
+          server.extraFrom = this.config.tool;
         }
 
         server.hash = hashMCPServer(server);
@@ -329,8 +340,13 @@ export class CodexAdapter extends BaseAdapter {
       // Add/update each server
       for (const server of servers) {
         // Start from carried-through unknown fields; known fields win.
+        // Origin-gate `extra`: only re-emit it when it was captured from THIS
+        // tool, so tool-specific keys (e.g. another tool's `trust`) never leak
+        // into config.toml.
         const serverConfig: Record<string, unknown> = {
-          ...(server.extra ?? {}),
+          ...(server.extraFrom === this.config.tool
+            ? (server.extra ?? {})
+            : {}),
         };
 
         if (server.command) {

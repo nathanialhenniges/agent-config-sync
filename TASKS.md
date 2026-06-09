@@ -1030,6 +1030,16 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 - [ ] Declarative `include`/`exclude` filters at config level
 - [ ] Aggregate all target failures (wire up the existing unused `ParallelSyncOrchestrator`)
 
+**Post-review hardening (2026-06-09)** — a multi-agent code review of the shipped round-2 work raised 35 findings; 30 confirmed (0 critical/high), all resolved in one hardening pass:
+
+- [x] MCP `extra` passthrough is now **origin-tagged** (`extraFrom`) and only re-emitted to its source tool — no cross-tool leakage of foreign keys
+- [x] Codex honors explicit `type` via `inferMCPType` (no more `type` double-captured into `extra`); Claude Code OAuth write warns instead of silently dropping creds
+- [x] Lockfile: same-host **live** owner never aged-out (no mid-run steal); sync/SIGINT cleanup via `releaseLockSync` + signal handlers; bounded stale-steal retry; lock-field validation
+- [x] `status` drift gate now includes instruction/settings/module (extra-surface) drift; `--json` never triggers interactive init in CI; `--prune` mode; `process.exitCode` instead of mid-write `process.exit`
+- [x] Frontmatter salvage handles opener-only (no closing fence), BOM prefix, and block-scalar values; inner-`---` bodies preserved
+- [x] Test coverage added across all of the above (783 tests total)
+- _Deprioritized:_ ②-a manifest-snapshot rollback (manifest is a non-authoritative optimization — verified self-correcting). _Documented limitation:_ Codex/OpenCode have no native SSE (normalize to http).
+
 ---
 
 ## Notes
