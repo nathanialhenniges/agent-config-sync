@@ -1,3 +1,7 @@
+## <small>1.6.1 (2026-06-09)</small>
+
+* fix: harden round-2 features per multi-agent code review (30 findings) (#11) ([854b780](https://github.com/B0llerwagen/agent-config-sync/commit/854b780)), closes [#11](https://github.com/B0llerwagen/agent-config-sync/issues/11) [7-#10](https://github.com/7-/issues/10)
+
 ## 1.6.0 (2026-06-09)
 
 * feat(status): machine-readable --json report + --exit-code CI drift gate (#10) ([27a3c48](https://github.com/B0llerwagen/agent-config-sync/commit/27a3c48)), closes [#10](https://github.com/B0llerwagen/agent-config-sync/issues/10)
