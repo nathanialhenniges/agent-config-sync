@@ -1,3 +1,13 @@
+## <small>1.2.1 (2026-06-09)</small>
+
+* docs: delete legacy Chinese specs (prd.md, ai-tools.md) and repoint refs ([9fcf661](https://github.com/B0llerwagen/agent-config-sync/commit/9fcf661))
+* docs: overhaul README (feature-complete + demo) (#3) ([a315172](https://github.com/B0llerwagen/agent-config-sync/commit/a315172)), closes [#3](https://github.com/B0llerwagen/agent-config-sync/issues/3)
+* fix(adapters): never drop skills/commands on malformed frontmatter (#4) ([8dd2fe1](https://github.com/B0llerwagen/agent-config-sync/commit/8dd2fe1)), closes [#4](https://github.com/B0llerwagen/agent-config-sync/issues/4)
+* Merge pull request #2 from B0llerwagen/refactor/english-only ([b004bfb](https://github.com/B0llerwagen/agent-config-sync/commit/b004bfb)), closes [#2](https://github.com/B0llerwagen/agent-config-sync/issues/2)
+* Merge remote-tracking branch 'origin/main' into refactor/english-only ([3949b44](https://github.com/B0llerwagen/agent-config-sync/commit/3949b44))
+* chore: remove non-essential content (dev artifacts, scaffolding, dead code) ([61eb42e](https://github.com/B0llerwagen/agent-config-sync/commit/61eb42e))
+* refactor: make acs strictly English-only (remove Chinese/zh) ([245a549](https://github.com/B0llerwagen/agent-config-sync/commit/245a549))
+
 ## 1.2.0 (2026-06-09)
 
 * Merge pull request #1 from B0llerwagen/feat/expand-tool-coverage ([620aab8](https://github.com/B0llerwagen/agent-config-sync/commit/620aab8)), closes [#1](https://github.com/B0llerwagen/agent-config-sync/issues/1)
