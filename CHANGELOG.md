@@ -1,3 +1,7 @@
+## 1.3.0 (2026-06-09)
+
+* feat(mcp): validate MCP servers before write, skip malformed ones (#7) ([0bfb7f2](https://github.com/B0llerwagen/agent-config-sync/commit/0bfb7f2)), closes [#7](https://github.com/B0llerwagen/agent-config-sync/issues/7)
+
 ## <small>1.2.2 (2026-06-09)</small>
 
 * fix(cli): report the CLI version, not the monorepo root version (#6) ([269305c](https://github.com/B0llerwagen/agent-config-sync/commit/269305c)), closes [#6](https://github.com/B0llerwagen/agent-config-sync/issues/6)
