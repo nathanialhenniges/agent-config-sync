@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "conventional-commits",
+      "description": "Write commit messages that follow the Conventional Commits spec.",
+      "tags": ["git", "general"],
+      "content": "# Conventional Commits\n\nWrite commit subjects as `type(scope): summary`.\n\n- **Types**: feat, fix, docs, style, refactor, perf, test, build, ci, chore.\n- Keep the summary in the imperative mood, lower case, no trailing period.\n- Put breaking changes in the footer as `BREAKING CHANGE: ...`.\n- Reference issues in the footer (e.g. `Closes #123`).\n"
+    },
+    {
+      "name": "typescript-strict",
+      "description": "Idioms for writing safe, strict-mode TypeScript.",
+      "tags": ["typescript", "node"],
+      "content": "# Strict TypeScript\n\n- Prefer precise types over `any`; reach for `unknown` and narrow.\n- Model invalid states out of existence with unions and discriminated unions.\n- Use `readonly` and `as const` for immutable data.\n- Avoid non-null assertions (`!`) except in tests or after a checked guard.\n- Keep functions small and return early.\n"
+    },
+    {
+      "name": "react-best-practices",
+      "description": "Performance and correctness guidelines for React components.",
+      "tags": ["react", "frontend", "typescript"],
+      "content": "# React Best Practices\n\n- Keep components pure; derive state instead of duplicating it.\n- Memoize expensive work with `useMemo`; stabilize callbacks with `useCallback` only when needed.\n- Lists need stable `key`s (not the array index).\n- Co-locate state with the component that owns it; lift only when shared.\n- Prefer server components / data fetching at the edge where the framework supports it.\n"
+    },
+    {
+      "name": "rust-idioms",
+      "description": "Idiomatic, safe Rust patterns.",
+      "tags": ["rust"],
+      "content": "# Rust Idioms\n\n- Prefer borrowing over cloning; clone deliberately.\n- Use `Result`/`?` for recoverable errors; reserve `panic!` for bugs.\n- Model state with enums and exhaustive `match`.\n- Keep `unsafe` blocks tiny and documented with safety invariants.\n- Use iterators over manual index loops.\n"
+    }
+  ]
+}

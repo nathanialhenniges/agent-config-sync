@@ -120,6 +120,18 @@ Maps Claude's `permissions` (`allow`/`deny`/`ask`) ↔ Codex's `approval_policy`
 | MCP field | `mcpServers` | `mcpServers` | `mcp` | `[mcp_servers]` |
 | Env var syntax | `${VAR}` | `${env:VAR}` | `{env:VAR}` | env-var refs |
 
+**Additional targets:**
+| Surface | Gemini CLI | VS Code | GitHub Copilot |
+|:--|:--|:--|:--|
+| MCP | `.gemini/settings.json` (`mcpServers`) | `.vscode/mcp.json` (**`servers`**) | — |
+| Instructions | `GEMINI.md` | — | `.github/copilot-instructions.md` |
+| Env var syntax | `${VAR}` | `${env:VAR}` | — |
+
+VS Code is the only tool that uses the `servers` key (not `mcpServers`) and a top-level
+`inputs` array — both are preserved on write. Gemini stores MCP inside its broader
+`settings.json`, so other settings keys are preserved. GitHub Copilot syncs the instruction
+file only for now; its CLI MCP (`~/.copilot/mcp-config.json`) is planned.
+
 `agent-config-sync` converts between all of these automatically and never expands environment
 variables (it preserves the reference syntax).
 

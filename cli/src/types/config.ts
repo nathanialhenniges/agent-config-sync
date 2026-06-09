@@ -20,7 +20,14 @@ export type SyncMode = "safe" | "prune";
  * Note: This list must be kept in sync with registered core adapters.
  * Consider using getAvailableTools() at runtime for dynamic discovery.
  */
-export type ToolName = "claude-code" | "cursor" | "opencode" | "codex";
+export type ToolName =
+  | "claude-code"
+  | "cursor"
+  | "opencode"
+  | "codex"
+  | "gemini"
+  | "vscode"
+  | "github-copilot";
 
 /**
  * Configuration level
@@ -73,6 +80,15 @@ export interface AcsConfig {
    * @since v1.2
    */
   use_symlinks_for_skills?: boolean;
+  /**
+   * Monorepo module globs (relative to the project root). When set, the
+   * instruction file is also replicated into each matched module directory,
+   * so every package in a monorepo gets the AI instructions.
+   * Supports literal dirs and a trailing `/*` (immediate subdirectories),
+   * e.g. ["packages/*", "apps/*"].
+   * @since v1.2
+   */
+  modules?: string[];
 }
 
 /**
@@ -112,6 +128,7 @@ const BaseConfigSchema = z.object({
   // configs (e.g. ~/.acs.json with `language: "zh"`) must still load without
   // throwing, so it is accepted and ignored.
   language: z.unknown().optional(),
+  modules: z.array(z.string()).optional(),
 });
 
 /**

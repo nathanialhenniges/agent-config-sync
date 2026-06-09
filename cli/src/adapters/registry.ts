@@ -16,7 +16,10 @@ import type { AdapterConfig, ToolAdapter } from "./base.js";
 import { ClaudeCodeAdapter } from "./claude-code.js";
 import { CodexAdapter } from "./codex.js";
 import { CursorAdapter } from "./cursor.js";
+import { GeminiAdapter } from "./gemini.js";
+import { GitHubCopilotAdapter } from "./github-copilot.js";
 import { OpenCodeAdapter } from "./opencode.js";
+import { VSCodeAdapter } from "./vscode.js";
 
 /**
  * Adapter constructor type
@@ -199,6 +202,9 @@ function registerCoreAdapters(): void {
   registry.register(CursorAdapter);
   registry.register(OpenCodeAdapter);
   registry.register(CodexAdapter);
+  registry.register(GeminiAdapter);
+  registry.register(VSCodeAdapter);
+  registry.register(GitHubCopilotAdapter);
 }
 
 // Auto-register core adapters on module load
@@ -281,6 +287,21 @@ function createAdapter(
 function getToolConfigDir(toolName: string): string {
   const adapter = createAdapter(toolName, { baseDir: "", level: "project" });
   return adapter.getConfigDir();
+}
+
+/**
+ * Get the detection marker paths for every tool as a map.
+ * A tool is considered "installed" if any of its paths exists.
+ *
+ * @returns Record mapping tool names to detection paths (relative to baseDir)
+ */
+export function getAllDetectionPaths(): Record<string, string[]> {
+  const paths: Record<string, string[]> = {};
+  for (const toolName of getAvailableTools()) {
+    const adapter = createAdapter(toolName, { baseDir: "", level: "project" });
+    paths[toolName] = adapter.getDetectionPaths?.() ?? [adapter.getConfigDir()];
+  }
+  return paths;
 }
 
 /**

@@ -116,6 +116,9 @@ await atomicWrite(path, content);
 
 **v1.2 - IN PROGRESS:**
 
+- ✅ Tool coverage: Gemini CLI, VS Code, GitHub Copilot adapters
+- ✅ `acs doctor` (health/diagnostic), `acs hooks` (git-hook + .gitignore onboarding)
+- ✅ Monorepo `modules` (per-module instruction replication), `acs skill` catalog
 - 🟡 Performance optimization
 - 🟡 Watch mode
 - 🟡 GitHub Action integration
@@ -131,6 +134,10 @@ await atomicWrite(path, content);
 | OpenCode: `${env:VAR}`       | `{env:VAR}`            |
 | Claude Code: `${env:VAR}`    | `${VAR}`               |
 | Cursor: `${VAR}` (uppercase) | `${env:VAR}`           |
+| VS Code: `mcpServers`        | `servers` (+ `inputs`) |
+| VS Code: `${VAR}`            | `${env:VAR}`           |
+| Gemini: MCP in its own file  | `.gemini/settings.json` `mcpServers` (keep other keys) |
+| Gemini: HTTP `url`           | `httpUrl`              |
 | `fs.writeFile()`             | `atomicWrite()`        |
 | Implement first              | Test first (TDD)       |
 

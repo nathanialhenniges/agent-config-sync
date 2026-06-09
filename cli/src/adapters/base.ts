@@ -112,6 +112,17 @@ export interface ToolAdapter {
   getInstructionPaths?(): string[];
 
   /**
+   * Paths (relative to baseDir) whose existence marks this tool as "installed"
+   * for auto-detection. Defaults to the config dir, but tools that live in
+   * shared dirs (`.vscode`, `.github`) override this with a specific marker
+   * file so an unrelated `.vscode`/`.github` doesn't false-positive.
+   *
+   * Optional on the interface (BaseAdapter provides a default).
+   * @since fork
+   */
+  getDetectionPaths?(): string[];
+
+  /**
    * Get adapter capabilities
    * Returns which features are supported by this adapter
    */
@@ -283,6 +294,15 @@ export abstract class BaseAdapter implements ToolAdapter {
    */
   getInstructionPaths(): string[] {
     return [];
+  }
+
+  /**
+   * Default detection marker: the tool's config dir. Tools in shared dirs
+   * (`.vscode`, `.github`) override this with a specific file.
+   * @since fork
+   */
+  getDetectionPaths(): string[] {
+    return [this.getConfigDir()];
   }
 
   /**
