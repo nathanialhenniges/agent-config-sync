@@ -341,6 +341,44 @@ Command content`,
       expect(commands).toHaveLength(1);
       expect(commands[0]!.name).toBe("quick-review");
     });
+
+    it("should NOT drop a command with malformed frontmatter (regression)", async () => {
+      mockFs.restore();
+      mockFs({
+        "/project": {
+          ".claude": {
+            commands: {
+              // Unquoted `|` after a `[...]` flow sequence makes strict YAML throw.
+              "prepare-release.md": `---
+allowed-tools: Read, Write, Edit, Bash
+argument-hint: [version-type] | patch | minor | major | --pre-release
+description: Prepare and validate release packages
+---
+Release the package`,
+              "commit.md": `---
+description: Conventional commit
+---
+Make a commit`,
+            },
+          },
+        },
+      });
+
+      const commands = await adapter.readCommands();
+
+      // Both commands survive — the malformed one is salvaged, not dropped.
+      expect(commands).toHaveLength(2);
+      const release = commands.find((c) => c.name === "prepare-release");
+      expect(release).toBeDefined();
+      expect(release!.content).toBe("Release the package");
+      // Body + recoverable metadata are preserved.
+      expect(release!.description).toBe(
+        "Prepare and validate release packages",
+      );
+      expect(release!.metadata?.["argument-hint"]).toBe(
+        "[version-type] | patch | minor | major | --pre-release",
+      );
+    });
   });
 
   describe("writeMCPServers", () => {

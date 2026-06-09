@@ -12,6 +12,7 @@ import type { Skill, MCPServer, Agent, Command } from "@src/types/models.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { isSymlink } from "@src/utils/file-ops.js";
+import { parseFrontmatter } from "@src/utils/frontmatter.js";
 import { hashAgent, hashCommand, hashSkill } from "@src/utils/hash.js";
 import {
   readSupportFiles,
@@ -413,7 +414,12 @@ export abstract class BaseAdapter implements ToolAdapter {
 
         try {
           const content = await readFile(itemPath, "utf-8");
-          const parsed = matter(content);
+          const parsed = parseFrontmatter(content);
+          if (parsed.degraded) {
+            console.warn(
+              `⚠️  Warning: ${dirName}/${entry.name} has malformed frontmatter — syncing it with best-effort metadata`,
+            );
+          }
 
           // Build item with proper typing
           const item: Skill = {
@@ -423,7 +429,7 @@ export abstract class BaseAdapter implements ToolAdapter {
           };
 
           // Add optional fields
-          if (parsed.data.description) {
+          if (typeof parsed.data.description === "string") {
             item.description = parsed.data.description;
           }
           if (Object.keys(parsed.data).length > 0) {
@@ -445,7 +451,7 @@ export abstract class BaseAdapter implements ToolAdapter {
           items.push(item as T);
         } catch (error) {
           console.warn(
-            `⚠️  Warning: Failed to parse ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
+            `⚠️  Warning: Failed to read ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
           );
         }
       }
@@ -492,7 +498,12 @@ export abstract class BaseAdapter implements ToolAdapter {
 
         try {
           const content = await readFile(itemPath, "utf-8");
-          const parsed = matter(content);
+          const parsed = parseFrontmatter(content);
+          if (parsed.degraded) {
+            console.warn(
+              `⚠️  Warning: ${dirName}/${entry.name} has malformed frontmatter — syncing it with best-effort metadata`,
+            );
+          }
 
           // Build item with proper typing
           const item: Agent | Command = {
@@ -502,7 +513,7 @@ export abstract class BaseAdapter implements ToolAdapter {
           };
 
           // Add optional fields
-          if (parsed.data.description) {
+          if (typeof parsed.data.description === "string") {
             item.description = parsed.data.description;
           }
           if (Object.keys(parsed.data).length > 0) {
@@ -513,7 +524,7 @@ export abstract class BaseAdapter implements ToolAdapter {
           items.push(item as T);
         } catch (error) {
           console.warn(
-            `⚠️  Warning: Failed to parse ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
+            `⚠️  Warning: Failed to read ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
           );
         }
       }
