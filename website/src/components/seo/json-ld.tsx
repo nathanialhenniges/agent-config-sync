@@ -39,7 +39,7 @@ export function JsonLd({
     name: siteConfig.name,
     description: siteConfig.description,
     url: baseUrl,
-    inLanguage: ["en-US", "zh-CN"],
+    inLanguage: ["en-US"],
     publisher: organizationSchema,
     potentialAction: {
       "@type": "SearchAction",

@@ -24,8 +24,7 @@ The CLI is `acs`. Examples below use `acs`.
     "settings": true,
     "commands": false
   },
-  "use_symlinks_for_skills": false,
-  "language": "en"
+  "use_symlinks_for_skills": false
 }
 ```
 
@@ -35,7 +34,6 @@ The CLI is `acs`. Examples below use `acs`.
 | `target_tools` | Tools that sync **from** the source (must not include `source_tool`) |
 | `sync_config` | Which surfaces to sync (see below) |
 | `use_symlinks_for_skills` | Symlink skills dirs instead of copying |
-| `language` | CLI language: `"en"` or `"zh"` (user-level only) |
 
 ### `sync_config` surfaces
 

@@ -7,75 +7,15 @@
  * - core/config-manager handles pure config operations
  */
 
-import { homedir } from "node:os";
 import chalk from "chalk";
 import inquirer from "inquirer";
 import ora from "ora";
 import {
   loadConfig,
-  saveConfig,
   type RequiredConfigField,
 } from "@src/core/config-manager.js";
 import type { AcsConfig } from "@src/types/config.js";
-import {
-  detectSystemLanguage,
-  setLanguage,
-  t,
-  type Language,
-} from "@src/utils/i18n.js";
-
-/**
- * Ensure user-level language configuration exists
- */
-export async function ensureLanguageConfig(): Promise<Language> {
-  try {
-    const userConfig = await loadConfig("user", homedir());
-    if (userConfig.language) {
-      await setLanguage(userConfig.language);
-      return userConfig.language;
-    }
-  } catch {
-    // User config doesn't exist
-  }
-
-  const systemLang = detectSystemLanguage();
-
-  const { language } = await inquirer.prompt<{ language: Language }>([
-    {
-      type: "select",
-      name: "language",
-      message: "Choose your preferred language / 选择你的语言偏好:",
-      choices: [
-        {
-          name: `English`,
-          value: "en",
-        },
-        {
-          name: `中文`,
-          value: "zh",
-        },
-      ],
-      default: systemLang,
-    },
-  ]);
-
-  try {
-    const existingConfig = await loadConfig("user", homedir());
-    existingConfig.language = language;
-    await saveConfig(existingConfig, "user", homedir());
-  } catch {
-    const minimalConfig: AcsConfig = {
-      version: "1.0.0",
-      level: "user",
-      language,
-    };
-    await saveConfig(minimalConfig, "user", homedir());
-    console.log(chalk.gray(`\n✓ Language preference saved to ~/.acs.json\n`));
-  }
-
-  await setLanguage(language);
-  return language;
-}
+import { setLanguage, t } from "@src/utils/i18n.js";
 
 export interface EnsureConfigOptions {
   spinner?: ReturnType<typeof ora>;
@@ -90,7 +30,8 @@ export async function ensureConfig(
   isUserLevel: boolean,
   options?: EnsureConfigOptions,
 ): Promise<AcsConfig> {
-  await ensureLanguageConfig();
+  // acs is English-only.
+  await setLanguage("en");
 
   const level = isUserLevel ? "user" : "project";
   const spinner = options?.spinner;

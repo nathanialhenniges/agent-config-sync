@@ -51,7 +51,6 @@ jobs:
         shell: bash
         run: |
           cp README.md "${{ matrix.package.dir }}/README.md"
-          cp README_cn.md "${{ matrix.package.dir }}/README_cn.md"
 
       - name: Build package
         if: steps.package-check.outputs.exists == 'true'

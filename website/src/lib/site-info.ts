@@ -72,10 +72,8 @@ export const socialLinksConfig = {
 
 // ---------- Footer Config ----------
 export const footerConfig = {
-  description: {
-    en: "Sync your AI coding tool configurations with a single command. Keep Skills and MCP servers in perfect harmony across Claude Code, Cursor, OpenCode, and Codex.",
-    zh: "一条命令同步你的 AI 编程工具配置。让 Skills 和 MCP servers 在 Claude Code、Cursor、OpenCode 和 Codex 之间保持完美和谐。",
-  },
+  description:
+    "Sync your AI coding tool configurations with a single command. Keep Skills and MCP servers in perfect harmony across Claude Code, Cursor, OpenCode, and Codex.",
   links: [
     {
       label: "B0llerwagen",
@@ -99,14 +97,8 @@ export const footerConfig = {
 // ---------- Banner Config ----------
 export const bannerConfig = {
   storageKey: `${siteConfig.name.toLowerCase().replace(/\s+/g, "-")}-banner`,
-  text: {
-    en: `🚀 ${siteConfig.name} v1.0 is here! Sync your AI tools effortlessly.`,
-    zh: `🚀 ${siteConfig.name} v1.0 发布！轻松同步你的 AI 工具。`,
-  },
-  linkText: {
-    en: "Star us on GitHub",
-    zh: "在 GitHub 上 Star 我们",
-  },
+  text: `🚀 ${siteConfig.name} v1.0 is here! Sync your AI tools effortlessly.`,
+  linkText: "Star us on GitHub",
 };
 
 // ---------- Legacy Exports (for backward compatibility) ----------

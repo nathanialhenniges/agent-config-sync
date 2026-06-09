@@ -1,15 +1,17 @@
 /**
- * i18n Utilities - Lightweight internationalization support
+ * i18n Utilities - Lightweight string lookup
  *
  * Design Principles:
- * - Single Responsibility: Handles only translation and language management
- * - High Cohesion: All i18n logic in one module
- * - Low Coupling: No external dependencies except Node.js fs
+ * - Single Responsibility: Handles only string lookup
+ * - High Cohesion: All string-lookup logic in one module
+ * - Low Coupling: No external dependencies except the bundled en.json
  * - DRY: Single translate function with parameter interpolation
+ *
+ * Note: acs is English-only. The lookup mechanism is kept so strings live in
+ * en.json rather than being inlined throughout the codebase.
  */
 
 import enTranslations from "@src/locales/en.json";
-import zhTranslations from "@src/locales/zh.json";
 
 /**
  * Translation data structure
@@ -18,72 +20,49 @@ type Translations = typeof enTranslations;
 
 const langTranslationsMap = {
   en: enTranslations,
-  zh: zhTranslations,
 } as const satisfies Record<string, Translations>;
 
 /**
- * Supported languages
+ * Supported languages (English only)
  */
 export type Language = keyof typeof langTranslationsMap;
 
 export const langs = Object.keys(langTranslationsMap) as Language[];
 
 /**
- * Current language and loaded translations
+ * Loaded translations
  */
-let currentLanguage: Language = "en";
 let translations: Translations = enTranslations;
 
 /**
- * Detect system language from environment variables
+ * Detect system language.
  *
- * @returns Detected language code or 'en' as default
+ * acs is English-only, so this always resolves to "en".
+ *
+ * @returns Always "en"
  */
 export function detectSystemLanguage(): Language {
-  const lang = process.env.LANG || process.env.LANGUAGE || "";
-
-  // Extract language code (e.g., "zh_CN.UTF-8" -> "zh")
-  const langCode = lang.split(/[_.-]/)[0]?.toLowerCase();
-
-  // Map to supported languages
-  if (langCode === "zh" || langCode === "cn") {
-    return "zh";
-  }
-
-  // Default to English
   return "en";
 }
 
 /**
  * Load translations for a specific language
  *
- * @param lang - Language code to load
- * @throws Error if language is unsupported or file cannot be loaded
+ * @param lang - Language code to load (only "en" is supported)
+ * @throws Error if language is unsupported
  */
 export async function loadLanguage(lang: Language): Promise<void> {
-  // Validate language
-  if (lang !== "en" && lang !== "zh") {
+  if (lang !== "en") {
     throw new Error(`Unsupported language: ${lang}`);
   }
 
-  try {
-    translations = langTranslationsMap[lang];
-    currentLanguage = lang;
-  } catch (error) {
-    if (error instanceof Error) {
-      throw new Error(
-        `Failed to load language ${lang}: ${error.message}`,
-        error,
-      );
-    }
-    throw error;
-  }
+  translations = langTranslationsMap[lang];
 }
 
 /**
  * Set language (alias for loadLanguage for better DX)
  *
- * @param lang - Language code to set
+ * @param lang - Language code to set (only "en" is supported)
  */
 export async function setLanguage(lang: Language): Promise<void> {
   await loadLanguage(lang);
@@ -92,10 +71,10 @@ export async function setLanguage(lang: Language): Promise<void> {
 /**
  * Get current language
  *
- * @returns Current language code
+ * @returns Always "en"
  */
 export function getCurrentLanguage(): Language {
-  return currentLanguage;
+  return "en";
 }
 
 /**
@@ -143,21 +122,21 @@ function interpolate(
 }
 
 /**
- * Translate a key to current language
+ * Translate a key to its English string
  *
  * Supports:
  * - Nested keys using dot notation (e.g., "commands.init.welcome")
  * - Parameter interpolation (e.g., "Found {count} skills")
- * - Fallback to key if translation not found
+ * - Fallback to key if string not found
  *
- * @param key - Translation key (dot-separated path)
+ * @param key - String key (dot-separated path)
  * @param params - Optional parameters for interpolation
- * @returns Translated and interpolated string
+ * @returns Looked-up and interpolated string
  *
  * @example
- * t("common.yes") // "Yes" or "是"
+ * t("common.yes") // "Yes"
  * t("commands.sync.reading", { tool: "claude-code" })
- * // "Reading source (claude-code)..." or "正在读取源配置 (claude-code)..."
+ * // "Reading claude-code configuration..."
  */
 export function t(
   key: string,
@@ -165,7 +144,7 @@ export function t(
 ): string {
   const translation = getNestedValue(translations, key);
 
-  // Fallback to key if translation not found
+  // Fallback to key if string not found
   if (translation === undefined) {
     return key;
   }
@@ -174,12 +153,11 @@ export function t(
 }
 
 /**
- * Initialize i18n with default language
+ * Initialize i18n
  * Call this once at application startup
  *
- * @param lang - Optional language override (defaults to system language)
+ * @param lang - Optional language override (only "en" is supported)
  */
 export async function initI18n(lang?: Language): Promise<void> {
-  const language = lang || detectSystemLanguage();
-  await loadLanguage(language);
+  await loadLanguage(lang || "en");
 }

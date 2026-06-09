@@ -29,14 +29,12 @@ export const metadata: Metadata = {
     canonical: siteConfig.url,
     languages: {
       "en-US": "/en",
-      "zh-CN": "/zh",
       "x-default": "/en",
     },
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    alternateLocale: ["zh_CN"],
     url: siteConfig.url,
     title: `${siteConfig.name} - ${siteConfig.shortDescription}`,
     description: siteConfig.description,

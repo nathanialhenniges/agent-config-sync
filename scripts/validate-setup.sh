@@ -76,7 +76,6 @@ echo "📁 Checking required files..."
 
 REQUIRED_FILES=(
   "README.md"
-  "README_cn.md"
   "package.json"
   "LICENSE"
   "CONTRIBUTING.md"
@@ -145,7 +144,6 @@ echo "🗑️  Checking for leftover example files..."
 
 EXAMPLE_FILES=(
   "README.example.md"
-  "README_cn.example.md"
   "docs/config.example.md"
   "docs/prd.example.md"
   ".github/ISSUE_TEMPLATE/bug_report.example.md"

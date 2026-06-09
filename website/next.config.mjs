@@ -37,7 +37,7 @@ const config = {
   output: "export",
 
   i18n: {
-    locales: ["en", "zh"],
+    locales: ["en"],
     defaultLocale: "en",
   },
 

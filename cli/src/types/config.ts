@@ -73,21 +73,11 @@ export interface AcsConfig {
    * @since v1.2
    */
   use_symlinks_for_skills?: boolean;
-  /**
-   * User interface language preference
-   * Only applicable for user-level config (~/.acs.json)
-   * Defaults to system language if not set
-   * @since v1.2
-   */
-  language?: "en" | "zh";
 }
 
 /**
  * Zod schemas for runtime validation
  */
-
-// Language schema
-const LanguageSchema = z.enum(["en", "zh"]);
 
 // Sync config schema
 const SyncConfigSchema = z
@@ -118,7 +108,10 @@ const BaseConfigSchema = z.object({
   version: z.string().min(1, "version is required"),
   last_sync: z.string().optional(),
   use_symlinks_for_skills: z.boolean().optional(),
-  language: LanguageSchema.optional(),
+  // acs is English-only. The `language` field is no longer used, but legacy
+  // configs (e.g. ~/.acs.json with `language: "zh"`) must still load without
+  // throwing, so it is accepted and ignored.
+  language: z.unknown().optional(),
 });
 
 /**
@@ -152,7 +145,7 @@ export function createProjectConfigSchema(validTools: string[]) {
 
 /**
  * Create user-level config schema
- * Can be either full config or minimal (language-only) config
+ * Can be either a full config or a minimal config (no source/target/sync yet)
  */
 export function createUserConfigSchema(validTools: string[]) {
   const ToolNameSchema = createToolNameSchema(validTools);
@@ -171,19 +164,10 @@ export function createUserConfigSchema(validTools: string[]) {
     sync_config: SyncConfigSchema,
   });
 
-  // Minimal user config - only has language, no source/target/sync
-  // This schema explicitly requires language and doesn't include other fields
-  const MinimalUserConfigSchema = z
-    .object({
-      version: z.string().min(1, "version is required"),
-      level: z.literal("user"),
-      language: LanguageSchema,
-      // Optional common fields
-      $schema: z.string().optional(),
-      last_sync: z.string().optional(),
-      use_symlinks_for_skills: z.boolean().optional(),
-    })
-    .strict(); // Use strict mode to reject extra fields
+  // Minimal user config - no source/target/sync yet.
+  // Common fields (including the now-ignored legacy `language`) are allowed via
+  // BaseConfigSchema. Not strict, so legacy fields load without throwing.
+  const MinimalUserConfigSchema = UserBaseSchema;
 
   // User config can be either full or minimal
   return z.union([FullUserConfigSchema, MinimalUserConfigSchema]);

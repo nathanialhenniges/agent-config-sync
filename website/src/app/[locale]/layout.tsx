@@ -1,6 +1,6 @@
 import { Banner } from "nextra/components";
 import { getPageMap } from "nextra/page-map";
-import { Layout, LocaleSwitch, Navbar, ThemeSwitch } from "nextra-theme-docs";
+import { Layout, Navbar, ThemeSwitch } from "nextra-theme-docs";
 import { Logo } from "~/components/shared/logo";
 import { SiteFooter } from "~/components/shared/site-footer";
 import { githubConfig, bannerConfig } from "~/lib/site-info";
@@ -15,7 +15,6 @@ type LayoutProps = {
 export default async function LocaleLayout({ children, params }: LayoutProps) {
   const { locale } = await params;
   const pageMap = await getPageMap(`/${locale}`);
-  const lang = locale as "en" | "zh";
 
   return (
     <>
@@ -35,32 +34,27 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
           labels: "feedback,documentation",
           link: githubConfig.issuesUrl,
         }}
-        i18n={[
-          { locale: "en", name: "English" },
-          { locale: "zh", name: "中文" },
-        ]}
         navbar={
           <Navbar
             logo={<Logo height={32} width={32} />}
             logoLink={`/${locale}`}
             projectLink={githubConfig.url}
           >
-            <LocaleSwitch className="x:ml-2" />
             <ThemeSwitch className="x:ml-2" />
           </Navbar>
         }
-        footer={<SiteFooter lang={lang} />}
+        footer={<SiteFooter />}
         banner={
           <Banner storageKey={bannerConfig.storageKey}>
             <span>
-              {bannerConfig.text[lang]}{" "}
+              {bannerConfig.text}{" "}
               <a
                 href={githubConfig.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="x:underline x:underline-offset-2"
               >
-                {bannerConfig.linkText[lang]}
+                {bannerConfig.linkText}
               </a>
             </span>
           </Banner>

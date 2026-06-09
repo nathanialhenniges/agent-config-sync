@@ -6,8 +6,7 @@
 
 - **Project Name**: acs
 - **Repo Name**: agent-config-sync
-- **Slogan (EN)**: One config. Many AI tools. Zero pain.
-- **Slogan (ZH)**: 一处配置，多个 AI 工具同步，不再折腾。
+- **Slogan**: One config. Many AI tools. Zero pain.
 - **Domain**: acs.example.com
 
 ## GitHub
