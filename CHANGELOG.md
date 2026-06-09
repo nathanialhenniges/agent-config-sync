@@ -1,3 +1,7 @@
+## 1.9.0 (2026-06-09)
+
+* feat(mcp): explicit merge/overwrite write contract + preserved/clobbered report (#14) ([747069b](https://github.com/B0llerwagen/agent-config-sync/commit/747069b)), closes [#14](https://github.com/B0llerwagen/agent-config-sync/issues/14)
+
 ## 1.8.0 (2026-06-09)
 
 * feat(sync): plan export/replay, declarative filters, parallel multi-target exec (#13) ([490df9e](https://github.com/B0llerwagen/agent-config-sync/commit/490df9e)), closes [#13](https://github.com/B0llerwagen/agent-config-sync/issues/13)

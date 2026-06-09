@@ -1,6 +1,6 @@
 {
   "name": "acs",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Sync MCP servers, Skills, Agents & Commands across Claude Code, Cursor, OpenCode, Codex. One config, all tools.",
   "type": "module",
