@@ -19,6 +19,7 @@ import {
   updateAfterUpdate,
   updateAfterDelete,
 } from "@src/core/manifest-manager.js";
+import { syncModuleInstructions } from "@src/core/module-sync.js";
 import { generatePlan, validatePlan } from "@src/core/planner.js";
 import {
   createBackup,
@@ -986,6 +987,25 @@ export async function syncCommand(options: {
         dryRun: options.dryRun ?? false,
       });
       printExtraSurfaceOutcomes(outcomes, options.dryRun ?? false);
+    }
+
+    // Phase 6b: Monorepo modules — replicate instructions into each module dir.
+    if (
+      !userCancelled &&
+      context.config.modules?.length &&
+      context.config.sync_config?.instructions
+    ) {
+      const moduleOutcomes = await syncModuleInstructions({
+        sourceTool: context.config.source_tool!,
+        targetTools: context.config.target_tools!,
+        projectDir: context.projectDir,
+        level: context.config.level,
+        modules: context.config.modules,
+        dryRun: options.dryRun ?? false,
+      });
+      if (moduleOutcomes.length > 0) {
+        printExtraSurfaceOutcomes(moduleOutcomes, options.dryRun ?? false);
+      }
     }
 
     endTiming();
