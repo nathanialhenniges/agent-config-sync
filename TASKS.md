@@ -1014,14 +1014,14 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 
 **② Transactional safety**
 
-- [ ] Manifest-snapshot rollback (crash consistency) — include manifest in the backup transaction
+- [~] Manifest-snapshot rollback — DEPRIORITIZED (verified: manifest is a non-authoritative optimization; the 3-way diff reads real files and self-corrects)
 - [x] Project-scoped lockfile to prevent overlapping sync runs corrupting the manifest — `utils/lockfile.ts` (atomic `wx` create, PID-liveness + age stale-recovery), acquired/released around `syncCommand` (writing runs only)
-- [ ] Symlink target-health guard (gitignored / cross-device / Windows capability)
+- [x] Symlink target-health guard — `validateSymlinkSetup` now returns `warnings[]` for git-ignored/untracked targets, cross-device links, and missing symlink capability (copy-fallback hint); surfaced by `acs doctor`
 
 **③ Reconciliation**
 
-- [ ] 3-way merge for instructions & settings (vs blind converge overwrite)
-- [ ] `doctor --fix` (close the detect→repair loop)
+- [x] Conflict-surface for instructions & settings — `extra-surfaces`/sync-runner detect divergence via the manifest hash (target changed since last sync AND ≠ source) and REFUSE to overwrite (distinct `conflict` outcome); `--force` overrides. (Full diff3 auto-merge intentionally deferred.)
+- [x] `acs doctor --fix` — `runDoctorFix()` reuses the sync path to reconcile drifted targets + repairs broken skill symlinks; doctor stays read-only without the flag
 
 **④ Scriptable diff contract**
 

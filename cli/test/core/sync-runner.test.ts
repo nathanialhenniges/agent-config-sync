@@ -8,8 +8,22 @@
 
 import { readFile, readdir } from "node:fs/promises";
 import mockFs from "mock-fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  instructionBaseKey,
+  type SurfaceOutcome,
+} from "@src/core/extra-surfaces.js";
+import { saveManifest } from "@src/core/manifest-manager.js";
 import { applyDirectional, converge } from "@src/core/sync-runner.js";
+import { hashInstruction } from "@src/utils/hash.js";
+
+// Mock the home dir into the mock-fs tree so loadManifest/saveManifest resolve
+// to a path mock-fs serves (the manifest cache lives under ~/.acs/cache/...).
+const TEST_HOME = "/home/test";
+vi.mock("node:os", () => ({
+  homedir: () => "/home/test",
+  tmpdir: () => "/tmp",
+}));
 
 const dir = "/proj";
 
@@ -107,6 +121,111 @@ describe("sync-runner", () => {
       const toml = await readFile(`${dir}/.codex/config.toml`, "utf-8");
       expect(toml).toContain("[mcp_servers.git]");
       expect(toml).not.toContain("[mcp_servers.fs]");
+    });
+  });
+
+  describe("instructions conflict gating", () => {
+    const COPILOT_FILE = `${dir}/.github/copilot-instructions.md`;
+
+    /** Seed the manifest BASE for the copilot instruction surface. */
+    async function seedBase(content: string): Promise<void> {
+      await saveManifest(
+        {
+          version: "1.0.0",
+          last_synced: "2026-01-01T00:00:00.000Z",
+          items: {
+            [instructionBaseKey("github-copilot")]: {
+              type: "skill",
+              name: instructionBaseKey("github-copilot"),
+              hash: hashInstruction(content),
+              last_synced: "2026-01-01T00:00:00.000Z",
+              targets: {},
+            },
+          },
+        },
+        dir,
+      );
+    }
+
+    function copilotOutcome(
+      outcomes: SurfaceOutcome[],
+    ): SurfaceOutcome | undefined {
+      return outcomes.find(
+        (o) => o.surface === "instructions" && o.tool === "github-copilot",
+      );
+    }
+
+    it("applyDirectional refuses to clobber a diverged copilot target", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          "CLAUDE.md": "new shared rules\n",
+          ".github": { "copilot-instructions.md": "locally tweaked\n" },
+        },
+      });
+      await seedBase("old shared rules\n");
+
+      const result = await applyDirectional({
+        source: "claude-code",
+        target: "github-copilot",
+        projectDir: dir,
+        level: "project",
+        surfaces: ["instructions"],
+      });
+
+      const outcome = copilotOutcome(result.surfaceOutcomes);
+      expect(outcome?.conflict).toBeDefined();
+      // Local edit preserved.
+      expect(await readFile(COPILOT_FILE, "utf-8")).toBe("locally tweaked\n");
+    });
+
+    it("force=true takes the source despite the divergence", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          "CLAUDE.md": "new shared rules\n",
+          ".github": { "copilot-instructions.md": "locally tweaked\n" },
+        },
+      });
+      await seedBase("old shared rules\n");
+
+      const result = await applyDirectional({
+        source: "claude-code",
+        target: "github-copilot",
+        projectDir: dir,
+        level: "project",
+        surfaces: ["instructions"],
+        force: true,
+      });
+
+      const outcome = copilotOutcome(result.surfaceOutcomes);
+      expect(outcome?.conflict).toBeUndefined();
+      expect(await readFile(COPILOT_FILE, "utf-8")).toBe("new shared rules\n");
+    });
+
+    it("converge threads force through to the single-state push", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          "CLAUDE.md": "new shared rules\n",
+          ".github": { "copilot-instructions.md": "locally tweaked\n" },
+        },
+      });
+      await seedBase("old shared rules\n");
+
+      const results = await converge({
+        tools: ["claude-code", "github-copilot"],
+        projectDir: dir,
+        level: "project",
+        surfaces: ["instructions"],
+        force: true,
+      });
+
+      const conflicted = results
+        .flatMap((r) => r.surfaceOutcomes)
+        .some((o) => o.conflict);
+      expect(conflicted).toBe(false);
+      expect(await readFile(COPILOT_FILE, "utf-8")).toBe("new shared rules\n");
     });
   });
 

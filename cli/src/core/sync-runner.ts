@@ -52,6 +52,11 @@ export interface DirectionalRun {
   level: ConfigLevel;
   surfaces: SurfaceKey[];
   selection?: SurfaceSelection;
+  /**
+   * Override conflict detection for instructions/settings: overwrite a target
+   * that diverged from the recorded BASE since the last sync. @since fork
+   */
+  force?: boolean;
 }
 
 /** Result of one directional run. */
@@ -73,6 +78,11 @@ export interface ConvergeRun {
   surfaces: SurfaceKey[];
   /** Tool whose instructions/settings win; defaults to `tools[0]`. */
   settingsWinner?: ToolName;
+  /**
+   * Override conflict detection for the single-state (instructions/settings)
+   * push: overwrite targets that diverged from the recorded BASE. @since fork
+   */
+  force?: boolean;
 }
 
 /** Surfaces that accumulate by union (named, hashed collections). */
@@ -161,6 +171,10 @@ export async function applyDirectional(
         projectDir: run.projectDir,
         level: run.level,
         syncConfig,
+        // The loaded manifest is the 3-way BASE for instruction/settings
+        // conflict detection.
+        manifest,
+        ...(run.force ? { force: true } : {}),
       })
     : [];
 
@@ -226,6 +240,7 @@ export async function converge(run: ConvergeRun): Promise<RunResult[]> {
             projectDir: run.projectDir,
             level: run.level,
             surfaces: singleState,
+            ...(run.force ? { force: true } : {}),
           }),
         );
       }

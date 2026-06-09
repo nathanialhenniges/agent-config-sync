@@ -28,11 +28,46 @@ import {
 } from "@src/utils/file-ops.js";
 
 /**
- * Validation result for symlink setup
+ * Validation result for symlink setup.
+ *
+ * `errors` are blocking problems (the symlink should NOT be created).
+ * `warnings` are non-blocking health concerns surfaced to the user (e.g. by
+ * `acs doctor`) so that a working-but-fragile setup doesn't fail silently.
  */
 export interface SymlinkValidationResult {
   valid: boolean;
   errors: string[];
+  /**
+   * Non-blocking health warnings. Always present (possibly empty) so callers
+   * can iterate without guarding. Additive: pre-existing callers that only
+   * read `valid`/`errors` keep working unchanged.
+   */
+  warnings: string[];
+}
+
+/**
+ * Injectable probes for symlink health detection. Each defaults to a real
+ * implementation; tests override them so detection is deterministic and does
+ * not depend on the host's git state or symlink permissions (mock-fs replaces
+ * the filesystem but not child_process / real symlink syscalls).
+ */
+export interface SymlinkHealthProbes {
+  /**
+   * True if `path` is git-ignored or otherwise not tracked by git. When git is
+   * unavailable the default returns false (no warning) so non-git projects are
+   * not flagged.
+   */
+  isGitIgnored?: (path: string) => Promise<boolean>;
+  /**
+   * True if the platform/location can create symlinks. The default attempts a
+   * throwaway symlink near `linkLocation`; on EPERM/ENOSYS it returns false.
+   */
+  canSymlink?: (linkLocation: string) => Promise<boolean>;
+  /**
+   * True if `source` and `linkLocation` live on different devices/volumes. The
+   * default compares `fs.stat().dev` of the two paths.
+   */
+  isCrossDevice?: (source: string, linkLocation: string) => Promise<boolean>;
 }
 
 /**
@@ -70,6 +105,7 @@ export function shouldUseSymlinks(config: AcsConfig): boolean {
 export async function validateSymlinkSetup(
   sourcePath: string,
   targetPath: string,
+  probes: SymlinkHealthProbes = {},
 ): Promise<SymlinkValidationResult> {
   const errors: string[] = [];
 
@@ -78,7 +114,7 @@ export async function validateSymlinkSetup(
     await stat(sourcePath);
   } catch {
     errors.push("Source skills directory does not exist");
-    return { valid: false, errors };
+    return { valid: false, errors, warnings: [] };
   }
 
   // Check if target is already a symlink
@@ -95,20 +131,148 @@ export async function validateSymlinkSetup(
           errors.push(
             `Circular symlink detected: ${sourcePath} <-> ${targetPath}`,
           );
-          return { valid: false, errors };
+          return { valid: false, errors, warnings: [] };
         }
-      }
-
-      // If target already points to source, that's fine
-      if (resolved === sourcePath) {
-        return { valid: true, errors: [] };
       }
     } catch {
       // Broken symlink - will be replaced
     }
   }
 
-  return { valid: true, errors };
+  // Valid setup: gather non-blocking health warnings.
+  const warnings = await collectSymlinkWarnings(sourcePath, targetPath, probes);
+  return { valid: true, errors, warnings };
+}
+
+/**
+ * Collect non-blocking symlink health warnings for a valid setup:
+ *  - source skills dir git-ignored/untracked (teammates would get no skills)
+ *  - target on a different device/volume than the link location
+ *  - no symlink capability on this platform (recommend copy fallback)
+ *
+ * Each probe is best-effort; failures never throw out of here.
+ */
+async function collectSymlinkWarnings(
+  sourcePath: string,
+  targetPath: string,
+  probes: SymlinkHealthProbes,
+): Promise<string[]> {
+  const warnings: string[] = [];
+
+  const isGitIgnored = probes.isGitIgnored ?? defaultIsGitIgnored;
+  const canSymlink = probes.canSymlink ?? defaultCanSymlink;
+  const isCrossDevice = probes.isCrossDevice ?? defaultIsCrossDevice;
+  const targetParent = dirname(targetPath);
+
+  // 1. Git-ignored / untracked source dir -> teammates silently get no skills.
+  try {
+    if (await isGitIgnored(sourcePath)) {
+      warnings.push(
+        `skills source '${sourcePath}' is git-ignored/untracked — teammates who clone this repo will get no skills`,
+      );
+    }
+  } catch {
+    // git unavailable or errored -> no warning
+  }
+
+  // 2. Cross-device: a symlink that crosses volumes is fragile.
+  try {
+    if (await isCrossDevice(sourcePath, targetParent)) {
+      warnings.push(
+        `skills source '${sourcePath}' is on a different device/volume than '${targetParent}' — symlinks across volumes can be unreliable`,
+      );
+    }
+  } catch {
+    // stat failed -> no warning
+  }
+
+  // 3. No symlink capability on this platform -> recommend copy fallback.
+  try {
+    if (!(await canSymlink(targetParent))) {
+      warnings.push(
+        "this platform does not support creating symlinks — disable symlink mode and use copy fallback (set use_symlinks_for_skills: false)",
+      );
+    }
+  } catch {
+    // probe failed -> no warning
+  }
+
+  return warnings;
+}
+
+/**
+ * Default git-ignore probe. Returns true when git reports the path as
+ * ignored OR untracked. When git is unavailable / not a repo, returns false.
+ */
+async function defaultIsGitIgnored(path: string): Promise<boolean> {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const run = promisify(execFile);
+  const dir = dirname(path);
+
+  // `git check-ignore` exits 0 (ignored) / 1 (not ignored) / 128 (no repo).
+  try {
+    await run("git", ["check-ignore", "-q", path], { cwd: dir });
+    return true; // exit 0 => ignored
+  } catch (err) {
+    const code = (err as { code?: number }).code;
+    if (code === 1) {
+      // Not ignored — fall through to the untracked check.
+    } else {
+      // 128 (not a repo) or git missing — can't tell, don't warn.
+      return false;
+    }
+  }
+
+  // Untracked: `git ls-files` returns nothing for an untracked path.
+  try {
+    const { stdout } = await run("git", ["ls-files", "--", path], { cwd: dir });
+    return stdout.trim().length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Default cross-device probe. Compares `fs.stat().dev` of the source against
+ * the link's parent directory. Returns false when either stat is unavailable.
+ */
+async function defaultIsCrossDevice(
+  source: string,
+  linkLocation: string,
+): Promise<boolean> {
+  const [sourceStat, parentStat] = await Promise.all([
+    stat(source),
+    stat(linkLocation),
+  ]);
+  if (!sourceStat || !parentStat) {
+    return false;
+  }
+  return sourceStat.dev !== parentStat.dev;
+}
+
+/**
+ * Default symlink-capability probe. Attempts a throwaway symlink in the link's
+ * parent directory. Returns false on EPERM/ENOSYS (platform can't symlink).
+ */
+async function defaultCanSymlink(linkLocation: string): Promise<boolean> {
+  const { symlink, unlink } = await import("node:fs/promises");
+  const probePath = join(
+    linkLocation,
+    `.acs-symlink-probe-${process.pid}-${Date.now()}`,
+  );
+  try {
+    await symlink(linkLocation, probePath);
+    await unlink(probePath);
+    return true;
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "EPERM" || code === "ENOSYS") {
+      return false;
+    }
+    // Any other failure (e.g. parent dir missing) is not a capability signal.
+    return true;
+  }
 }
 
 /**

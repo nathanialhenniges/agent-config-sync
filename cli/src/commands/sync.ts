@@ -93,6 +93,10 @@ function printExtraSurfaceOutcomes(
       console.log(chalk.gray(`   - ${label}: skipped (${o.skipped})`));
       continue;
     }
+    if (o.conflict) {
+      console.log(chalk.yellow(`   ⚠ ${label}: conflict — ${o.conflict}`));
+      continue;
+    }
     const wrote = o.written.length
       ? `${dryRun ? "would write" : "wrote"} ${o.written.join(", ")}`
       : "no changes";
@@ -953,6 +957,7 @@ export async function syncCommand(options: {
   prune?: boolean;
   user?: boolean;
   yes?: boolean;
+  force?: boolean;
 }): Promise<void> {
   const endTiming = debugTiming("sync command");
   const projectDir = options.user ? process.env.HOME || cwd() : cwd();
@@ -1027,6 +1032,10 @@ export async function syncCommand(options: {
         level: context.config.level,
         syncConfig: context.config.sync_config!,
         dryRun: options.dryRun ?? false,
+        // Manifest is the 3-way BASE for instruction/settings conflict
+        // detection; --force overrides a refusal to overwrite a diverged target.
+        manifest: context.manifest,
+        ...(options.force ? { force: true } : {}),
       });
       printExtraSurfaceOutcomes(outcomes, options.dryRun ?? false);
     }
@@ -1119,6 +1128,10 @@ export function createSyncCommand(): Command {
     .option("--prune", t("commands.sync.pruneOption"))
     .option("--user", t("commands.sync.userLevelOption"))
     .option("-y, --yes", t("commands.sync.yesOption"))
+    .option(
+      "--force",
+      "Overwrite instruction/settings targets that were modified since the last sync (skips conflict detection)",
+    )
     .action(async (options) => {
       await syncCommand(options);
     });

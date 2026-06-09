@@ -122,6 +122,102 @@ describe("Symlink Sync", () => {
     });
   });
 
+  describe("validateSymlinkSetup warnings", () => {
+    it("returns no warnings for a healthy, git-tracked, same-volume target", async () => {
+      const result = await validateSymlinkSetup(
+        "/project/.claude/skills",
+        "/project/.cursor/skills",
+        {
+          // git-tracked target -> not ignored
+          isGitIgnored: async () => false,
+          // symlink capability available
+          canSymlink: async () => true,
+          // same volume
+          isCrossDevice: async () => false,
+        },
+      );
+
+      expect(result.valid).toBe(true);
+      expect(result.warnings).toEqual([]);
+    });
+
+    it("warns when the target is on a different device/volume", async () => {
+      const result = await validateSymlinkSetup(
+        "/project/.claude/skills",
+        "/project/.cursor/skills",
+        {
+          isGitIgnored: async () => false,
+          canSymlink: async () => true,
+          isCrossDevice: async () => true,
+        },
+      );
+
+      expect(result.valid).toBe(true);
+      expect(result.warnings.some((w) => /device|volume/i.test(w))).toBe(true);
+    });
+
+    it("warns when the skills source dir is git-ignored/untracked", async () => {
+      const result = await validateSymlinkSetup(
+        "/project/.claude/skills",
+        "/project/.cursor/skills",
+        {
+          isGitIgnored: async (p) => p === "/project/.claude/skills",
+          canSymlink: async () => true,
+          isCrossDevice: async () => false,
+        },
+      );
+
+      expect(result.valid).toBe(true);
+      expect(
+        result.warnings.some(
+          (w) =>
+            w.includes("/project/.claude/skills") && /ignore|track/i.test(w),
+        ),
+      ).toBe(true);
+    });
+
+    it("warns and recommends copy fallback when symlinks are unsupported", async () => {
+      const result = await validateSymlinkSetup(
+        "/project/.claude/skills",
+        "/project/.cursor/skills",
+        {
+          isGitIgnored: async () => false,
+          isCrossDevice: async () => false,
+          // simulate a platform that cannot create symlinks
+          canSymlink: async () => false,
+        },
+      );
+
+      // Must NOT throw, and must remain a valid (non-error) result.
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+      expect(
+        result.warnings.some((w) => /symlink/i.test(w) && /copy/i.test(w)),
+      ).toBe(true);
+    });
+
+    it("does not throw when the symlink-capability probe rejects (EPERM)", async () => {
+      const result = await validateSymlinkSetup(
+        "/project/.claude/skills",
+        "/project/.cursor/skills",
+        {
+          isGitIgnored: async () => false,
+          isCrossDevice: async () => false,
+          canSymlink: async () => {
+            const err = new Error("operation not permitted") as Error & {
+              code: string;
+            };
+            err.code = "EPERM";
+            throw err;
+          },
+        },
+      );
+
+      // A rejecting probe is swallowed -> no warning, no throw.
+      expect(result.valid).toBe(true);
+    });
+  });
+
   describe("setupSymlinkForSkills", () => {
     it("should create symlink from target to source", async () => {
       await setupSymlinkForSkills(

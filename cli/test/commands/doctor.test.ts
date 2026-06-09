@@ -1,11 +1,51 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import mockFs from "mock-fs";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   checkCapabilities,
   runDiagnostics,
+  runDoctorFix,
   createDoctorCommand,
 } from "@src/commands/doctor.js";
 import type { SyncConfig } from "@src/types/config.js";
+
+// Keep the manifest cache inside the mock filesystem (manifest-manager uses
+// os.homedir()). Mirrors the approach in sync.test.ts.
+const FIX_HOME = "/home/fixtest";
+vi.mock("node:os", async () => {
+  const actual = await vi.importActual<typeof import("node:os")>("node:os");
+  return {
+    ...actual,
+    homedir: () => FIX_HOME,
+    default: { ...actual, homedir: () => FIX_HOME },
+  };
+});
+
+/** A project with one source MCP server that the target does not yet have. */
+function driftedProject() {
+  return {
+    [FIX_HOME]: { ".acs": { cache: {} } },
+    "/proj": {
+      ".acs.json": JSON.stringify({
+        version: "1.0",
+        level: "project",
+        source_tool: "claude-code",
+        target_tools: ["cursor"],
+        sync_config: { skills: false, mcp: true },
+      }),
+      ".mcp.json": JSON.stringify({
+        mcpServers: {
+          postgres: {
+            command: "npx",
+            args: ["-y", "@modelcontextprotocol/server-postgres"],
+          },
+        },
+      }),
+      ".cursor": {},
+    },
+  };
+}
 
 const allOn: SyncConfig = {
   skills: true,
@@ -104,10 +144,192 @@ describe("doctor", () => {
         ),
       ).toBe(true);
     });
+
+    it("surfaces symlink health warnings in the Symlinks section", async () => {
+      mockFs({
+        "/proj": {
+          ".acs.json": JSON.stringify({
+            version: "1.0",
+            level: "project",
+            source_tool: "claude-code",
+            target_tools: ["cursor"],
+            sync_config: { skills: true, mcp: false },
+            use_symlinks_for_skills: true,
+          }),
+          ".claude": {
+            skills: { "s/SKILL.md": "# S" },
+          },
+          // healthy symlink target -> source
+          ".cursor": {
+            skills: mockFs.symlink({ path: "/proj/.claude/skills" }),
+          },
+        },
+      });
+      const result = await runDiagnostics("/proj", "project", {
+        symlinkProbes: {
+          // simulate a git-ignored source so a warning is produced
+          isGitIgnored: async () => true,
+          isCrossDevice: async () => false,
+          canSymlink: async () => true,
+        },
+      });
+      const links = result.sections.find((s) => s.title === "Symlinks");
+      expect(links).toBeDefined();
+      expect(
+        links!.checks.some(
+          (c) => c.level === "warn" && /ignore|track/i.test(c.message),
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe("runDoctorFix", () => {
+    it("read-only diagnostics write nothing (no --fix)", async () => {
+      mockFs(driftedProject());
+      const before = await readFile("/proj/.cursor/.gitkeep", "utf-8").catch(
+        () => null,
+      );
+      // Diagnostics report drift but must not create the cursor mcp file.
+      await runDiagnostics("/proj", "project");
+      const cursorMcp = await readFile("/proj/.cursor/mcp.json", "utf-8").catch(
+        () => null,
+      );
+      expect(cursorMcp).toBeNull();
+      expect(before).toBeNull();
+    });
+
+    it("--fix reconciles drift; a follow-up diagnostic is clean", async () => {
+      mockFs(driftedProject());
+
+      // Before: drift is reported for cursor.
+      const pre = await runDiagnostics("/proj", "project");
+      const preDrift = pre.sections.find(
+        (s) => s.title === "Drift (vs source)",
+      );
+      expect(
+        preDrift!.checks.some(
+          (c) => c.level === "warn" && c.message.includes("cursor"),
+        ),
+      ).toBe(true);
+
+      // Fix it.
+      await runDoctorFix("/proj", "project");
+
+      // The reconciling sync wrote the cursor mcp config.
+      const cursorMcp = await readFile(
+        join("/proj", ".cursor", "mcp.json"),
+        "utf-8",
+      );
+      expect(cursorMcp).toContain("postgres");
+
+      // After: follow-up diagnostic shows cursor in sync.
+      const post = await runDiagnostics("/proj", "project");
+      const postDrift = post.sections.find(
+        (s) => s.title === "Drift (vs source)",
+      );
+      expect(
+        postDrift!.checks.some(
+          (c) => c.level === "ok" && c.message.includes("cursor"),
+        ),
+      ).toBe(true);
+      expect(
+        postDrift!.checks.some(
+          (c) => c.level === "warn" && c.message.includes("cursor"),
+        ),
+      ).toBe(false);
+    });
+
+    it("--fix repairs a broken skill symlink", async () => {
+      mockFs({
+        [FIX_HOME]: { ".acs": { cache: {} } },
+        "/proj": {
+          ".acs.json": JSON.stringify({
+            version: "1.0",
+            level: "project",
+            source_tool: "claude-code",
+            target_tools: ["cursor"],
+            sync_config: { skills: true, mcp: false },
+          }),
+          ".claude": {
+            skills: { "s/SKILL.md": "# S" },
+          },
+          ".cursor": {
+            // broken: points at a path that does not exist
+            skills: mockFs.symlink({ path: "/proj/.does-not-exist" }),
+          },
+        },
+      });
+
+      // Confirm it is broken first.
+      const pre = await runDiagnostics("/proj", "project");
+      const preLinks = pre.sections.find((s) => s.title === "Symlinks");
+      expect(
+        preLinks!.checks.some(
+          (c) => c.level === "error" && c.message.includes("broken"),
+        ),
+      ).toBe(true);
+
+      const report = await runDoctorFix("/proj", "project");
+      expect(report.repairedSymlinks).toContain("cursor");
+
+      // The cursor skills link now resolves to the source skills dir.
+      const { resolveSymlink, isSymlink } =
+        await import("@src/utils/file-ops.js");
+      expect(await isSymlink("/proj/.cursor/skills")).toBe(true);
+      expect(await resolveSymlink("/proj/.cursor/skills")).toBe(
+        "/proj/.claude/skills",
+      );
+    });
+
+    it("--fix with nothing wrong is a no-op (empty report)", async () => {
+      mockFs({
+        [FIX_HOME]: { ".acs": { cache: {} } },
+        "/proj": {
+          ".acs.json": JSON.stringify({
+            version: "1.0",
+            level: "project",
+            source_tool: "claude-code",
+            target_tools: ["cursor"],
+            sync_config: { skills: false, mcp: true },
+          }),
+          // no servers in source -> nothing to sync
+          ".mcp.json": JSON.stringify({ mcpServers: {} }),
+          ".cursor": {},
+        },
+      });
+
+      const report = await runDoctorFix("/proj", "project");
+      expect(report.syncedTargets).toEqual([]);
+      expect(report.repairedSymlinks).toEqual([]);
+      expect(report.itemsWritten).toBe(0);
+      expect(report.details).toEqual([]);
+
+      // Nothing was written.
+      const cursorMcp = await readFile("/proj/.cursor/mcp.json", "utf-8").catch(
+        () => null,
+      );
+      expect(cursorMcp).toBeNull();
+    });
+
+    it("--fix reports what it repaired (counts / item names)", async () => {
+      mockFs(driftedProject());
+
+      const report = await runDoctorFix("/proj", "project");
+
+      expect(report.syncedTargets).toContain("cursor");
+      expect(report.itemsWritten).toBeGreaterThan(0);
+      // a human-readable detail mentioning the target tool
+      expect(report.details.some((d) => d.includes("cursor"))).toBe(true);
+    });
   });
 
   it("registers as the `doctor` command", () => {
     const cmd = createDoctorCommand();
     expect(cmd.name()).toBe("doctor");
+  });
+
+  it("exposes a `--fix` option", () => {
+    const cmd = createDoctorCommand();
+    expect(cmd.options.some((o) => o.long === "--fix")).toBe(true);
   });
 });
