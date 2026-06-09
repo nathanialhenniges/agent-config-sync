@@ -7,6 +7,7 @@ import { Command } from "commander";
 import packageJson from "../../package.json";
 import { createCleanCommand } from "./commands/clean.js";
 import { createDoctorCommand } from "./commands/doctor.js";
+import { createHooksCommand } from "./commands/hooks.js";
 import { createImportCommand } from "./commands/import.js";
 import { createInitCommand } from "./commands/init.js";
 import { createListCommand } from "./commands/list.js";
@@ -51,6 +52,7 @@ export function createCLI(): Command {
   program.addCommand(createImportCommand());
   program.addCommand(createCleanCommand());
   program.addCommand(createDoctorCommand());
+  program.addCommand(createHooksCommand());
 
   // Global error handler
   program.exitOverride((err) => {
