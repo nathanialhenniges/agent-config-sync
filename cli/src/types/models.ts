@@ -58,10 +58,12 @@ export interface InstructionFile {
 /**
  * MCP server transport type
  * - stdio: Standard I/O communication
- * - http: HTTP/HTTPS remote server
+ * - http: HTTP/HTTPS streamable remote server
+ * - sse: Server-Sent-Events remote server (distinct from http; some tools —
+ *   VS Code, Gemini, Claude Code — treat it as its own transport)
  * - oauth: OAuth-authenticated remote server
  */
-export type MCPType = "stdio" | "http" | "oauth";
+export type MCPType = "stdio" | "http" | "sse" | "oauth";
 
 /**
  * OAuth configuration for OAuth MCP servers
@@ -106,6 +108,14 @@ export interface MCPServer {
   // Common fields
   /** Environment variables (all types) */
   env?: Record<string, string>;
+
+  /**
+   * Unknown / tool-specific fields carried through verbatim so a normalize →
+   * compile round-trip is lossless (e.g. `trust`, `timeout`, `disabled`).
+   * Excludes the fields acs maps itself; emitted on write with known fields
+   * taking precedence. @since fork
+   */
+  extra?: Record<string, unknown>;
 
   /** SHA256 hash of server configuration */
   hash: string;

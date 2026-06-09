@@ -15,6 +15,17 @@ import type { MCPServer, MCPType } from "@src/types/models.js";
  * @returns Inferred MCP type
  */
 export function inferMCPType(config: Record<string, unknown>): MCPType {
+  // An explicit, valid transport declaration always wins over heuristics.
+  const declared = config.type;
+  if (
+    declared === "stdio" ||
+    declared === "http" ||
+    declared === "sse" ||
+    declared === "oauth"
+  ) {
+    return declared;
+  }
+
   const hasCommand = typeof config.command === "string";
   const hasAuth = config.auth !== undefined && typeof config.auth === "object";
   const hasUrl = typeof config.url === "string";
@@ -26,16 +37,32 @@ export function inferMCPType(config: Record<string, unknown>): MCPType {
   return "stdio";
 }
 
+/** Fields acs maps itself — never captured into `extra`. */
+const RESERVED_MCP_KEYS = [
+  "command",
+  "args",
+  "env",
+  "url",
+  "headers",
+  "type",
+  "auth",
+];
+
 /**
  * Build common optional fields for MCP server from raw config
- * Extracts command, args, env, url, headers fields if present
+ * Extracts command, args, env, url, headers fields if present, then carries
+ * every remaining (unknown / tool-specific) key through into `server.extra`
+ * so a normalize → compile round-trip is lossless.
  *
  * @param server - MCP server object to populate
  * @param rawConfig - Raw configuration object
+ * @param consumedKeys - extra raw keys the calling adapter maps itself (e.g.
+ *   Gemini's `httpUrl`), so they are not duplicated into `extra`
  */
 export function populateCommonMCPFields(
   server: MCPServer,
   rawConfig: Record<string, unknown>,
+  consumedKeys: string[] = [],
 ): void {
   if (rawConfig.command) {
     server.command = rawConfig.command as string;
@@ -51,5 +78,16 @@ export function populateCommonMCPFields(
   }
   if (rawConfig.headers) {
     server.headers = rawConfig.headers as Record<string, string>;
+  }
+
+  const reserved = new Set([...RESERVED_MCP_KEYS, ...consumedKeys]);
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rawConfig)) {
+    if (!reserved.has(key)) {
+      extra[key] = value;
+    }
+  }
+  if (Object.keys(extra).length > 0) {
+    server.extra = extra;
   }
 }

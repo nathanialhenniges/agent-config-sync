@@ -322,7 +322,7 @@ export class ClaudeCodeAdapter extends BaseAdapter {
    * Write MCP servers to .mcp.json
    * Claude Code format:
    * - mcpServers field
-   * - stdio only
+   * - stdio (no `type`) or remote (`type: "sse" | "http"` + `url`)
    * - Environment variables: ${VAR} or ${env:VAR} (preserve as-is)
    */
   override async writeMCPServers(servers: MCPServer[]): Promise<WriteResult> {
@@ -339,14 +339,28 @@ export class ClaudeCodeAdapter extends BaseAdapter {
 
       // Add/update servers
       for (const server of servers) {
-        const serverConfig: Record<string, unknown> = {};
+        // Start from carried-through unknown fields; known fields win.
+        const serverConfig: Record<string, unknown> = {
+          ...(server.extra ?? {}),
+        };
 
-        // Add fields (only stdio supported by Claude Code)
-        if (server.command) {
-          serverConfig.command = server.command;
-        }
-        if (server.args) {
-          serverConfig.args = server.args;
+        if (server.type === "stdio") {
+          // Claude Code stdio servers carry no `type` field.
+          if (server.command) {
+            serverConfig.command = server.command;
+          }
+          if (server.args) {
+            serverConfig.args = server.args;
+          }
+        } else {
+          // Remote: Claude Code uses `type: "sse" | "http"` with a `url`.
+          serverConfig.type = server.type === "sse" ? "sse" : "http";
+          if (server.url) {
+            serverConfig.url = server.url;
+          }
+          if (server.headers) {
+            serverConfig.headers = server.headers;
+          }
         }
         if (server.env) {
           // Preserve environment variables as-is (no transformation)

@@ -123,12 +123,15 @@ export class GeminiAdapter extends BaseAdapter {
     for (const [name, raw] of Object.entries(settings.mcpServers)) {
       const rawConfig = raw as Record<string, unknown>;
       let type = inferMCPType(rawConfig);
-      // Gemini uses `httpUrl` (HTTP streaming) / `url` (SSE) for remote servers.
-      if (!rawConfig.command && (rawConfig.httpUrl || rawConfig.url)) {
-        type = "http";
+      // Gemini uses `httpUrl` (HTTP streaming) and `url` (SSE) for remote
+      // servers — preserve that distinction rather than collapsing both to http.
+      if (!rawConfig.command) {
+        if (typeof rawConfig.httpUrl === "string") type = "http";
+        else if (typeof rawConfig.url === "string") type = "sse";
       }
       const server: MCPServer = { name, type, hash: "" };
-      populateCommonMCPFields(server, rawConfig);
+      // `httpUrl` is consumed here (mapped to url), so keep it out of `extra`.
+      populateCommonMCPFields(server, rawConfig, ["httpUrl"]);
       if (!server.url && typeof rawConfig.httpUrl === "string") {
         server.url = rawConfig.httpUrl;
       }
@@ -153,7 +156,12 @@ export class GeminiAdapter extends BaseAdapter {
 
       for (const server of servers) {
         const existing = mcpServers[server.name] ?? {};
-        const serverConfig: Record<string, unknown> = { ...existing };
+        // Merge the target's existing entry with the source's carried-through
+        // fields (source wins), then reset the managed connection fields.
+        const serverConfig: Record<string, unknown> = {
+          ...existing,
+          ...(server.extra ?? {}),
+        };
         // Reset managed connection fields; keep extras (trust, timeout, ...).
         for (const k of [
           "command",

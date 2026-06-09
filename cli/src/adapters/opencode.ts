@@ -112,6 +112,24 @@ export class OpenCodeAdapter extends BaseAdapter {
           server.auth = auth;
         }
       }
+
+      // Carry through any unknown / tool-specific keys verbatim.
+      const reserved = new Set([
+        "type",
+        "command",
+        "url",
+        "environment",
+        "headers",
+        "oauth",
+      ]);
+      const extra: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(raw)) {
+        if (!reserved.has(key)) extra[key] = value;
+      }
+      if (Object.keys(extra).length > 0) {
+        server.extra = extra;
+      }
+
       server.hash = hashMCPServer(server);
       servers.push(server);
     }
@@ -156,10 +174,13 @@ export class OpenCodeAdapter extends BaseAdapter {
 
       // Add/update each server using targeted edits
       for (const server of servers) {
-        const serverConfig: Record<string, unknown> = {};
+        // Start from carried-through unknown fields; known fields win.
+        const serverConfig: Record<string, unknown> = {
+          ...(server.extra ?? {}),
+        };
 
         // Add type field (required for OpenCode)
-        // Map stdio -> "local", http/oauth -> "remote"
+        // Map stdio -> "local", http/sse/oauth -> "remote"
         serverConfig.type = server.type === "stdio" ? "local" : "remote";
 
         // Add other fields

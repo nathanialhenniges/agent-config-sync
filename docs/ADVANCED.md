@@ -136,9 +136,15 @@ file only for now; its CLI MCP (`~/.copilot/mcp-config.json`) is planned.
 variables (it preserves the reference syntax).
 
 Before writing, every MCP server is validated against its declared transport — `stdio` requires a
-`command`, `http`/`oauth` require a `url` — and any malformed server is **skipped with a warning**
-rather than emitted as a broken entry (e.g. an empty `"name": {}`). Valid servers in the same run
-are still synced.
+`command`, `http`/`sse`/`oauth` require a `url` — and any malformed server is **skipped with a
+warning** rather than emitted as a broken entry (e.g. an empty `"name": {}`). Valid servers in the
+same run are still synced.
+
+`sse` is a **first-class transport**: tools that distinguish it natively (VS Code's `type: "sse"`,
+Gemini's bare `url` vs `httpUrl`, Claude Code's `type: "sse"`) keep it on a round-trip instead of
+collapsing it to `http`. Any unknown / tool-specific per-server fields you hand-author (e.g.
+`trust`, `timeout`, `disabled`) are **carried through verbatim** rather than dropped during
+normalization.
 
 > **Claude MCP scopes:** Claude stores MCP servers in three places — user/local in `~/.claude.json`
 > (incl. per-project under `projects["<path>"].mcpServers`) and project-shared in `.mcp.json`.

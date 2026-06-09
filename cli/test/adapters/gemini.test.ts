@@ -74,6 +74,28 @@ describe("GeminiAdapter", () => {
       expect(servers[0]!.type).toBe("http");
       expect(servers[0]!.url).toBe("https://x/mcp");
     });
+
+    it("maps Gemini's bare `url` to an sse server (not http)", async () => {
+      mockFs({
+        "/p": {
+          ".gemini": {
+            "settings.json": JSON.stringify({
+              mcpServers: { stream: { url: "https://x/sse", trust: true } },
+            }),
+          },
+        },
+      });
+      const a = new GeminiAdapter({
+        tool: "gemini",
+        baseDir: "/p",
+        level: "project",
+      });
+      const servers = await a.readMCPServers();
+      expect(servers[0]!.type).toBe("sse");
+      expect(servers[0]!.url).toBe("https://x/sse");
+      // unknown field carried through
+      expect(servers[0]!.extra).toEqual({ trust: true });
+    });
   });
 
   describe("writeMCPServers", () => {
@@ -109,6 +131,25 @@ describe("GeminiAdapter", () => {
         await readFile("/project/.gemini/settings.json", "utf-8"),
       );
       expect(raw.mcpServers.r.httpUrl).toBe("https://x/mcp");
+    });
+
+    it("emits `url` (not httpUrl) for sse servers and carries extra through", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "stream",
+          type: "sse",
+          url: "https://x/sse",
+          extra: { trust: true },
+          hash: "h",
+        },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.gemini/settings.json", "utf-8"),
+      );
+      expect(raw.mcpServers.stream.url).toBe("https://x/sse");
+      expect(raw.mcpServers.stream.httpUrl).toBeUndefined();
+      expect(raw.mcpServers.stream.trust).toBe(true);
     });
   });
 

@@ -45,8 +45,9 @@ export function validateMCPServer(server: MCPServer): string[] {
       }
       break;
     case "http":
+    case "sse":
       if (!server.url || server.url.trim() === "") {
-        problems.push("http server requires a 'url'");
+        problems.push(`${server.type} server requires a 'url'`);
       }
       break;
     case "oauth":

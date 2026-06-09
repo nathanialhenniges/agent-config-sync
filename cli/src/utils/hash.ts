@@ -123,6 +123,15 @@ export function hashMCPServer(server: MCPServer): string {
     config.env = JSON.stringify(server.env, Object.keys(server.env).sort());
   }
 
+  // Carried-through unknown fields participate in the hash so edits to them
+  // register as drift (sorted for consistency).
+  if (server.extra !== undefined && Object.keys(server.extra).length > 0) {
+    config.extra = JSON.stringify(
+      server.extra,
+      Object.keys(server.extra).sort(),
+    );
+  }
+
   // Stringify with sorted keys for deterministic output
   const configStr = JSON.stringify(config, Object.keys(config).sort());
 

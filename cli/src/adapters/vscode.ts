@@ -68,10 +68,9 @@ export class VSCodeAdapter extends BaseAdapter {
     const servers: MCPServer[] = [];
     for (const [name, raw] of Object.entries(config.servers)) {
       const rawConfig = raw as Record<string, unknown>;
-      let type = inferMCPType(rawConfig);
-      const declared = rawConfig.type;
-      if (declared === "http" || declared === "sse") type = "http";
-      else if (declared === "stdio") type = "stdio";
+      // inferMCPType honors an explicit `type` (stdio/http/sse), so a VS Code
+      // server declaring `sse` is preserved rather than collapsed to http.
+      const type = inferMCPType(rawConfig);
 
       const server: MCPServer = { name, type, hash: "" };
       populateCommonMCPFields(server, rawConfig);
@@ -110,7 +109,12 @@ export class VSCodeAdapter extends BaseAdapter {
 
       for (const server of servers) {
         const existing = existingServers[server.name] ?? {};
-        const serverConfig: Record<string, unknown> = { ...existing };
+        // Merge the target's existing entry with the source's carried-through
+        // fields (source wins), then reset the managed connection fields.
+        const serverConfig: Record<string, unknown> = {
+          ...existing,
+          ...(server.extra ?? {}),
+        };
         for (const k of ["command", "args", "env", "url", "headers"]) {
           delete serverConfig[k];
         }
@@ -120,7 +124,8 @@ export class VSCodeAdapter extends BaseAdapter {
           if (server.command) serverConfig.command = server.command;
           if (server.args) serverConfig.args = server.args;
         } else {
-          serverConfig.type = "http";
+          // VS Code distinguishes `sse` from `http` natively.
+          serverConfig.type = server.type === "sse" ? "sse" : "http";
           if (server.url) serverConfig.url = server.url;
           if (server.headers) {
             serverConfig.headers = EnvVarTransformer.toVSCode(

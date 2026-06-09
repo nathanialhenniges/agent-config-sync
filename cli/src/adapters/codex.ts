@@ -271,6 +271,25 @@ export class CodexAdapter extends BaseAdapter {
           server.headers = headers;
         }
 
+        // Carry through any unknown / tool-specific keys verbatim.
+        const reserved = new Set([
+          "command",
+          "args",
+          "url",
+          "env",
+          "env_vars",
+          "http_headers",
+          "env_http_headers",
+          "bearer_token_env_var",
+        ]);
+        const extra: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(rawConfig)) {
+          if (!reserved.has(key)) extra[key] = value;
+        }
+        if (Object.keys(extra).length > 0) {
+          server.extra = extra;
+        }
+
         server.hash = hashMCPServer(server);
         servers.push(server);
       }
@@ -309,7 +328,10 @@ export class CodexAdapter extends BaseAdapter {
 
       // Add/update each server
       for (const server of servers) {
-        const serverConfig: Record<string, unknown> = {};
+        // Start from carried-through unknown fields; known fields win.
+        const serverConfig: Record<string, unknown> = {
+          ...(server.extra ?? {}),
+        };
 
         if (server.command) {
           serverConfig.command = server.command;

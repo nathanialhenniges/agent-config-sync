@@ -450,6 +450,54 @@ Make a commit`,
       expect(env.DB_URL).toBe("${DATABASE_URL}");
     });
 
+    it("should write a remote sse server with type + url (not drop it)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "stream",
+          type: "sse",
+          url: "https://x/sse",
+          hash: "sse-1",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, Record<string, unknown>>;
+      }>("/project/.mcp.json");
+
+      const sc = config!.mcpServers!["stream"]!;
+      expect(sc.type).toBe("sse");
+      expect(sc.url).toBe("https://x/sse");
+      expect(sc.command).toBeUndefined();
+
+      // round-trips: an explicit `type: "sse"` is read back as sse
+      const back = await adapter.readMCPServers();
+      expect(back.find((s) => s.name === "stream")!.type).toBe("sse");
+    });
+
+    it("should carry unknown fields through on write (no `type` for stdio)", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "withextra",
+          type: "stdio",
+          command: "npx",
+          extra: { disabled: false, note: "keep me" },
+          hash: "ex-1",
+        },
+      ];
+
+      await adapter.writeMCPServers(servers);
+      const config = await fileOps.readJSON<{
+        mcpServers?: Record<string, Record<string, unknown>>;
+      }>("/project/.mcp.json");
+
+      const sc = config!.mcpServers!["withextra"]!;
+      expect(sc.command).toBe("npx");
+      expect(sc.type).toBeUndefined(); // stdio carries no type field
+      expect(sc.disabled).toBe(false);
+      expect(sc.note).toBe("keep me");
+    });
+
     it("should preserve existing servers when adding new ones", async () => {
       const servers: MCPServer[] = [
         {

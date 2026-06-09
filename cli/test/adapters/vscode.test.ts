@@ -101,6 +101,46 @@ describe("VSCodeAdapter", () => {
       expect(raw.servers.r.type).toBe("http");
       expect(raw.servers.r.url).toBe("https://x/mcp");
     });
+
+    it("preserves sse as a distinct transport (no collapse to http)", async () => {
+      const servers: MCPServer[] = [
+        { name: "stream", type: "sse", url: "https://x/sse", hash: "h" },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.vscode/mcp.json", "utf-8"),
+      );
+      expect(raw.servers.stream.type).toBe("sse");
+      expect(raw.servers.stream.url).toBe("https://x/sse");
+
+      // round-trips: reading it back yields type "sse", not "http"
+      const back = await adapter.readMCPServers();
+      expect(back.find((s) => s.name === "stream")!.type).toBe("sse");
+    });
+
+    it("carries unknown fields through write -> read losslessly", async () => {
+      const servers: MCPServer[] = [
+        {
+          name: "kept",
+          type: "stdio",
+          command: "node",
+          extra: { gallery: true, dev: { watch: "src" } },
+          hash: "h",
+        },
+      ];
+      await adapter.writeMCPServers(servers);
+      const raw = JSON.parse(
+        await readFile("/project/.vscode/mcp.json", "utf-8"),
+      );
+      expect(raw.servers.kept.gallery).toBe(true);
+      expect(raw.servers.kept.dev).toEqual({ watch: "src" });
+
+      const back = await adapter.readMCPServers();
+      expect(back.find((s) => s.name === "kept")!.extra).toEqual({
+        gallery: true,
+        dev: { watch: "src" },
+      });
+    });
   });
 
   describe("deleteMCPServer", () => {

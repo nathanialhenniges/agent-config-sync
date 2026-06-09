@@ -40,6 +40,18 @@ describe("validateMCPServer", () => {
     expect(problems[0]).toMatch(/http.*url/i);
   });
 
+  it("accepts a well-formed sse server", () => {
+    expect(
+      validateMCPServer(server({ type: "sse", url: "https://x/sse" })),
+    ).toEqual([]);
+  });
+
+  it("rejects an sse server with no url", () => {
+    const problems = validateMCPServer(server({ type: "sse" }));
+    expect(problems.length).toBe(1);
+    expect(problems[0]).toMatch(/sse.*url/i);
+  });
+
   it("accepts an oauth server with a url", () => {
     expect(
       validateMCPServer(server({ type: "oauth", url: "https://x" })),

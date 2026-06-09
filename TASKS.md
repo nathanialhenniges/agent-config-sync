@@ -1009,7 +1009,7 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 **① MCP fidelity**
 
 - [x] Schema-validate MCP servers before write (stdio→command, http/oauth→url); skip malformed with a warning instead of emitting a broken entry — `utils/mcp-schema.ts`, wired into `sync-executor.ts` + `import.ts`
-- [ ] First-class `sse` transport (stop collapsing sse→http) + lossless unknown-field passthrough (`extra` bucket) through normalize→compile
+- [x] First-class `sse` transport (no longer collapsed to http on VS Code/Gemini read; emitted natively on write) + lossless unknown-field passthrough (`extra` bucket, hashed) through normalize→compile across all 6 MCP adapters; claude-code now writes remote (sse/http) servers too
 - [ ] Explicit `merge` vs `overwrite` MCP strategy + preserved/clobbered report in `WriteResult`
 
 **② Transactional safety**

@@ -120,7 +120,10 @@ export class CursorAdapter extends BaseAdapter {
 
       // Add/update servers
       for (const server of servers) {
-        const serverConfig: Record<string, unknown> = {};
+        // Start from carried-through unknown fields; known fields win.
+        const serverConfig: Record<string, unknown> = {
+          ...(server.extra ?? {}),
+        };
 
         // Add fields based on server configuration
         if (server.command) {
