@@ -9,7 +9,11 @@ import chalk from "chalk";
 import { Command } from "commander";
 import inquirer from "inquirer";
 import ora from "ora";
-import { getAdapter, getAllConfigDirs } from "@src/adapters/registry.js";
+import {
+  getAdapter,
+  getAllConfigDirs,
+  getAllDetectionPaths,
+} from "@src/adapters/registry.js";
 import type { ToolName } from "@src/types/config.js";
 import { t } from "@src/utils/i18n.js";
 
@@ -68,15 +72,19 @@ export async function detectSourceTool(
 ): Promise<ToolName[]> {
   const detected: ToolName[] = [];
 
-  // Get config directories from registry (no hardcoding!)
-  const toolDirs = getAllConfigDirs();
+  // Detect via marker paths from the registry (no hardcoding!). A tool counts
+  // as installed if any marker exists.
+  const toolPaths = getAllDetectionPaths();
 
-  for (const [tool, dir] of Object.entries(toolDirs)) {
-    try {
-      await access(join(projectDir, dir));
-      detected.push(tool as ToolName);
-    } catch {
-      // Directory doesn't exist
+  for (const [tool, paths] of Object.entries(toolPaths)) {
+    for (const p of paths) {
+      try {
+        await access(join(projectDir, p));
+        detected.push(tool as ToolName);
+        break;
+      } catch {
+        // Marker doesn't exist, try the next one
+      }
     }
   }
 

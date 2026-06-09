@@ -10,7 +10,10 @@ import chalk from "chalk";
 import { Command } from "commander";
 import inquirer from "inquirer";
 import ora from "ora";
-import { getAllConfigDirs, getToolChoices } from "@src/adapters/registry.js";
+import {
+  getAllDetectionPaths,
+  getToolChoices,
+} from "@src/adapters/registry.js";
 import { saveConfig as saveConfigToFile } from "@src/core/config-manager.js";
 import type { ToolName, AcsConfig, ConfigLevel } from "@src/types/config.js";
 import { t } from "@src/utils/i18n.js";
@@ -34,15 +37,20 @@ export interface ConfigOptions {
 export async function detectTools(projectDir: string): Promise<ToolName[]> {
   const detected: ToolName[] = [];
 
-  // Get config directories from registry (no hardcoding!)
-  const toolDirs = getAllConfigDirs();
+  // Get detection marker paths from the registry (no hardcoding!). A tool counts
+  // as installed if any marker exists — tools in shared dirs (.vscode, .github)
+  // use a specific file so an unrelated dir doesn't false-positive.
+  const toolPaths = getAllDetectionPaths();
 
-  for (const [tool, dir] of Object.entries(toolDirs)) {
-    try {
-      await access(join(projectDir, dir));
-      detected.push(tool as ToolName);
-    } catch {
-      // Directory doesn't exist, skip
+  for (const [tool, paths] of Object.entries(toolPaths)) {
+    for (const p of paths) {
+      try {
+        await access(join(projectDir, p));
+        detected.push(tool as ToolName);
+        break;
+      } catch {
+        // Marker doesn't exist, try the next one
+      }
     }
   }
 

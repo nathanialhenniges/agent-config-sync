@@ -76,14 +76,14 @@ class E2ETestHelper {
     tool: ToolName,
     skillName: string,
   ): string {
-    const toolConfigDirs: Record<ToolName, string> = {
+    const toolConfigDirs: Partial<Record<ToolName, string>> = {
       "claude-code": ".claude",
       cursor: ".cursor",
       opencode: ".opencode",
       codex: ".codex",
     };
 
-    const configDir = toolConfigDirs[tool];
+    const configDir = toolConfigDirs[tool]!;
     return path.join(projectDir, configDir, "skills", skillName, "SKILL.md");
   }
 
@@ -91,14 +91,14 @@ class E2ETestHelper {
    * Get skills directory path for a given tool
    */
   static getSkillsDir(projectDir: string, tool: ToolName): string {
-    const toolConfigDirs: Record<ToolName, string> = {
+    const toolConfigDirs: Partial<Record<ToolName, string>> = {
       "claude-code": ".claude",
       cursor: ".cursor",
       opencode: ".opencode",
       codex: ".codex",
     };
 
-    const configDir = toolConfigDirs[tool];
+    const configDir = toolConfigDirs[tool]!;
     return path.join(projectDir, configDir, "skills");
   }
 
@@ -129,14 +129,14 @@ class E2ETestHelper {
    * Get MCP config path for a given tool
    */
   static getMCPConfigPath(projectDir: string, tool: ToolName): string {
-    const mcpPaths: Record<ToolName, string> = {
+    const mcpPaths: Partial<Record<ToolName, string>> = {
       "claude-code": ".mcp.json",
       cursor: ".cursor/mcp.json",
       opencode: "opencode.json",
       codex: ".mcp.json",
     };
 
-    return path.join(projectDir, mcpPaths[tool]);
+    return path.join(projectDir, mcpPaths[tool]!);
   }
 
   /**
@@ -147,14 +147,14 @@ class E2ETestHelper {
     tool: ToolName,
     agentName: string,
   ): string {
-    const toolConfigDirs: Record<ToolName, string> = {
+    const toolConfigDirs: Partial<Record<ToolName, string>> = {
       "claude-code": ".claude",
       cursor: ".cursor",
       opencode: ".opencode",
       codex: ".codex",
     };
 
-    const configDir = toolConfigDirs[tool];
+    const configDir = toolConfigDirs[tool]!;
     return path.join(projectDir, configDir, "agents", `${agentName}.md`);
   }
 
@@ -166,14 +166,14 @@ class E2ETestHelper {
     tool: ToolName,
     commandName: string,
   ): string {
-    const toolConfigDirs: Record<ToolName, string> = {
+    const toolConfigDirs: Partial<Record<ToolName, string>> = {
       "claude-code": ".claude",
       cursor: ".cursor",
       opencode: ".opencode",
       codex: ".codex",
     };
 
-    const configDir = toolConfigDirs[tool];
+    const configDir = toolConfigDirs[tool]!;
     return path.join(projectDir, configDir, "commands", `${commandName}.md`);
   }
 }

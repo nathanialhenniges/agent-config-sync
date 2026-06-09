@@ -99,6 +99,9 @@
 | **Cursor**      | ✅ Target | ✅   | ✅   | 变量插值最强                    |
 | **OpenCode**    | ✅ Target | ✅   | ✅   | 开源，配置格式独特 (JSONC 注释) |
 | **Codex**       | ❌        | ✅   | ✅   | TOML 格式支持                   |
+| **Gemini CLI**       | ❌        | ❌   | ✅   | MCP (`.gemini/settings.json`, `mcpServers`) + 指令 (`GEMINI.md`) |
+| **VS Code**          | ❌        | ❌   | ✅   | MCP only — `.vscode/mcp.json`，使用 `servers` 键（非 `mcpServers`）+ `inputs` |
+| **GitHub Copilot**   | ❌        | ❌   | ✅   | 指令 only — `.github/copilot-instructions.md`（CLI MCP 待支持） |
 
 ---
 
