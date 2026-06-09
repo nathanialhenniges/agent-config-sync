@@ -16,7 +16,7 @@ import { createSkillCommand } from "./commands/skill.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
 import { runInteractive } from "./ui/run.js";
-import { ensureLanguageConfig } from "./utils/config-initializer.js";
+import { setLanguage } from "./utils/i18n.js";
 import { setDebugMode } from "./utils/logger.js";
 /**
  * Get package.json version
@@ -79,9 +79,8 @@ export function createCLI(): Command {
  */
 export async function runCLI(): Promise<void> {
   try {
-    // Initialize i18n BEFORE creating CLI
-    // This detects language from user config or system, prompts if needed
-    await ensureLanguageConfig();
+    // Initialize strings BEFORE creating CLI. acs is English-only.
+    await setLanguage("en");
 
     const program = createCLI();
 

@@ -36,66 +36,48 @@ const Hero3D = dynamic(() => import("./hero-3d").then((mod) => mod.Hero3D), {
 const workflows = [
   {
     icon: Zap,
-    title: { en: "One-Way Sync", zh: "单向同步" },
-    desc: {
-      en: "Source → Targets, Safe by Default",
-      zh: "源 → 目标，默认安全",
-    },
+    title: "One-Way Sync",
+    desc: "Source → Targets, Safe by Default",
     link: "/docs/getting-started",
     color: "text-fuchsia-500",
     bg: "bg-fuchsia-500/10",
   },
   {
     icon: BookOpen,
-    title: { en: "Skills Sync", zh: "Skills 同步" },
-    desc: {
-      en: "Symlinks + Full Content Sync",
-      zh: "符号链接 + 完整内容同步",
-    },
+    title: "Skills Sync",
+    desc: "Symlinks + Full Content Sync",
     link: "/docs/getting-started",
     color: "text-purple-500",
     bg: "bg-purple-500/10",
   },
   {
     icon: TrendingUp,
-    title: { en: "MCP Servers", zh: "MCP Servers" },
-    desc: {
-      en: "Auto Format Conversion (JSON/TOML/JSONC)",
-      zh: "自动格式转换 (JSON/TOML/JSONC)",
-    },
+    title: "MCP Servers",
+    desc: "Auto Format Conversion (JSON/TOML/JSONC)",
     link: "/docs/getting-started",
     color: "text-cyan-500",
     bg: "bg-cyan-500/10",
   },
   {
     icon: BarChart2,
-    title: { en: "Agents & Commands", zh: "Agents 和 Commands" },
-    desc: {
-      en: "Sync Custom Agents & Slash Commands",
-      zh: "同步自定义 Agent 和斜杠命令",
-    },
+    title: "Agents & Commands",
+    desc: "Sync Custom Agents & Slash Commands",
     link: "/docs/getting-started",
     color: "text-blue-500",
     bg: "bg-blue-500/10",
   },
   {
     icon: CheckCircle,
-    title: { en: "Safe & Prune Modes", zh: "Safe & Prune 模式" },
-    desc: {
-      en: "Safe (No Deletions) or Prune (Strict Mirror)",
-      zh: "Safe (不删除) 或 Prune (严格镜像)",
-    },
+    title: "Safe & Prune Modes",
+    desc: "Safe (No Deletions) or Prune (Strict Mirror)",
     link: "/docs/getting-started",
     color: "text-green-500",
     bg: "bg-green-500/10",
   },
   {
     icon: Presentation,
-    title: { en: "Multi-Language", zh: "多语言支持" },
-    desc: {
-      en: "English + 中文 Interactive CLI",
-      zh: "English + 中文交互式命令行",
-    },
+    title: "Interactive CLI",
+    desc: "Guided, end-user-friendly command line",
     link: "/docs/getting-started",
     color: "text-orange-500",
     bg: "bg-orange-500/10",
@@ -107,37 +89,19 @@ const workflows = [
 // =============================================================================
 const problems = [
   {
-    role: { en: "Multi-Tool User", zh: "多工具用户" },
-    pain: {
-      en: "Managing configs across multiple vibe coding tools - different directories, different formats, endless manual copying",
-      zh: "在多个氛围编程工具间管理配置 - 不同目录、不同格式、无尽的手动复制",
-    },
-    gain: {
-      en: "One command syncs everything. acs handles all format conversions automatically.",
-      zh: "一条命令同步所有内容。acs 自动处理所有格式转换。",
-    },
+    role: "Multi-Tool User",
+    pain: "Managing configs across multiple vibe coding tools - different directories, different formats, endless manual copying",
+    gain: "One command syncs everything. acs handles all format conversions automatically.",
   },
   {
-    role: { en: "Environment Variable Hell", zh: "环境变量噩梦" },
-    pain: {
-      en: "Claude Code uses ${VAR}, Cursor needs ${env:VAR}, OpenCode requires {env:VAR}. MCP servers break after migration.",
-      zh: "Claude Code 用 ${VAR}，Cursor 需要 ${env:VAR}，OpenCode 要求 {env:VAR}。迁移后 MCP servers 就崩了。",
-    },
-    gain: {
-      en: "acs automatically converts env var syntax for each tool. No more broken MCP servers.",
-      zh: "acs 为每个工具自动转换环境变量语法。不再有坏掉的 MCP servers。",
-    },
+    role: "Environment Variable Hell",
+    pain: "Claude Code uses ${VAR}, Cursor needs ${env:VAR}, OpenCode requires {env:VAR}. MCP servers break after migration.",
+    gain: "acs automatically converts env var syntax for each tool. No more broken MCP servers.",
   },
   {
-    role: { en: "Safety First", zh: "安全第一" },
-    pain: {
-      en: "Scared to delete outdated configs. No way to preview changes. One wrong move and everything breaks.",
-      zh: "害怕删除过时的配置。无法预览变更。一步走错，全盘皆输。",
-    },
-    gain: {
-      en: "Safe mode (never deletes) + Prune mode (strict mirror). Always see exactly what will change before applying.",
-      zh: "Safe 模式（永不删除）+ Prune 模式（严格镜像）。应用前总能准确看到将要发生的变更。",
-    },
+    role: "Safety First",
+    pain: "Scared to delete outdated configs. No way to preview changes. One wrong move and everything breaks.",
+    gain: "Safe mode (never deletes) + Prune mode (strict mirror). Always see exactly what will change before applying.",
   },
 ];
 
@@ -165,41 +129,28 @@ type Translation = {
   };
 };
 
-export function LandingPage({ lang }: { lang: "en" | "zh" }) {
+export function LandingPage({ lang = "en" }: { lang?: "en" }) {
   const t: Translation = {
     hero: {
-      title: lang === "en" ? "acs" : "acs",
-      subtitle:
-        lang === "en"
-          ? "One config. Many AI tools. Zero pain."
-          : "一处配置，多个 AI 工具同步，不再折腾。",
-      desc:
-        lang === "en"
-          ? "Each vibe coding tool (Claude Code, Cursor, OpenCode, Codex) has its own directories and formats. Skills, MCP servers, Agents, Commands - they're all different. acs keeps everything in sync automatically. No more manual copying, no more broken configs."
-          : "每个氛围编程工具（Claude Code、Cursor、OpenCode、Codex）都有自己的目录和格式。Skills、MCP servers、Agents、Commands - 都不一样。acs 自动保持所有内容同步。不再手动复制，不再有坏掉的配置。",
-      getStarted: lang === "en" ? "Get Started" : "开始使用",
-      viewGithub: lang === "en" ? "Star on GitHub" : "Star on GitHub",
+      title: "acs",
+      subtitle: "One config. Many AI tools. Zero pain.",
+      desc: "Each vibe coding tool (Claude Code, Cursor, OpenCode, Codex) has its own directories and formats. Skills, MCP servers, Agents, Commands - they're all different. acs keeps everything in sync automatically. No more manual copying, no more broken configs.",
+      getStarted: "Get Started",
+      viewGithub: "Star on GitHub",
     },
     problem: {
-      title: lang === "en" ? "Before & After acs" : "使用 acs 前后对比",
-      without: lang === "en" ? "Without acs" : "没有 acs",
-      with: lang === "en" ? "With acs" : "有了 acs",
+      title: "Before & After acs",
+      without: "Without acs",
+      with: "With acs",
     },
     workflows: {
-      title: lang === "en" ? "Core Features" : "核心特性",
-      subtitle:
-        lang === "en"
-          ? "Skills, MCP, Agents, Commands - all synced automatically"
-          : "Skills、MCP、Agents、Commands - 全部自动同步",
+      title: "Core Features",
+      subtitle: "Skills, MCP, Agents, Commands - all synced automatically",
     },
     cta: {
-      title:
-        lang === "en" ? "Stop Managing Configs Manually" : "不再手动管理配置",
-      desc:
-        lang === "en"
-          ? "One command to sync everything across all your vibe coding tools."
-          : "一条命令同步所有氛围编程工具的配置。",
-      button: lang === "en" ? "Get Started Now" : "立即开始",
+      title: "Stop Managing Configs Manually",
+      desc: "One command to sync everything across all your vibe coding tools.",
+      button: "Get Started Now",
     },
   };
 
@@ -254,7 +205,7 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                 className="mx-auto mt-12 max-w-3xl"
               >
                 <p className="mb-4 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-                  {lang === "en" ? "Try it now" : "立即体验"}
+                  Try it now
                 </p>
                 <div className="via-primary/20 rounded-2xl bg-gradient-to-r from-transparent to-transparent p-1">
                   <div className="bg-card/80 border-primary/10 rounded-xl border p-6 shadow-2xl backdrop-blur-md">
@@ -302,7 +253,7 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                   {/* Header: Role */}
                   <div className="px-8 pt-8 pb-4 text-center">
                     <h3 className="bg-gradient-to-br from-zinc-900 to-zinc-600 bg-clip-text text-2xl font-bold text-transparent transition-all duration-300 group-hover:from-primary group-hover:to-purple-600 dark:from-white dark:to-zinc-400">
-                      {item.role[lang]}
+                      {item.role}
                     </h3>
                   </div>
 
@@ -317,7 +268,7 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                         <XCircle className="h-5 w-5 text-zinc-300 transition-colors group-hover:text-red-400 dark:text-zinc-600" />
                       </div>
                       <p className="font-mono text-sm leading-relaxed text-zinc-500 transition-all decoration-red-400/50 group-hover:text-zinc-400 group-hover:line-through dark:text-zinc-400">
-                        {item.pain[lang]}
+                        {item.pain}
                       </p>
                     </div>
 
@@ -337,7 +288,7 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                         <CheckCircle className="h-5 w-5 text-primary" />
                       </div>
                       <p className="text-base font-semibold leading-relaxed text-zinc-800 dark:text-zinc-100">
-                        {item.gain[lang]}
+                        {item.gain}
                       </p>
                     </div>
                   </div>
@@ -404,10 +355,10 @@ export function LandingPage({ lang }: { lang: "en" | "zh" }) {
                     {/* Content */}
                     <div className="relative z-10 flex flex-1 flex-col">
                       <h3 className="mb-3 text-2xl font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
-                        {wf.title[lang]}
+                        {wf.title}
                       </h3>
                       <p className="flex-1 text-lg leading-relaxed text-muted-foreground/80 transition-colors group-hover:text-muted-foreground">
-                        {wf.desc[lang]}
+                        {wf.desc}
                       </p>
                     </div>
 

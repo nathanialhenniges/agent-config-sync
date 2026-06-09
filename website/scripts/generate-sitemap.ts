@@ -77,7 +77,7 @@ function getLastModified(filePath: string): string {
 
 function generatePages(): PageInfo[] {
   const pages: PageInfo[] = [];
-  const locales = ["en", "zh"];
+  const locales = ["en"];
   const enContentDir = path.join(CONTENT_DIR, "en");
 
   const enPages = getFilesRecursively(enContentDir);
@@ -155,10 +155,6 @@ function generateSitemapIndex(): string {
     <loc>${SITE_URL}/sitemap-en.xml</loc>
     <lastmod>${today}</lastmod>
   </sitemap>
-  <sitemap>
-    <loc>${SITE_URL}/sitemap-zh.xml</loc>
-    <lastmod>${today}</lastmod>
-  </sitemap>
 </sitemapindex>`;
 }
 
@@ -167,10 +163,8 @@ function main() {
 
   // Generate locale-specific sitemaps
   const enPages = pages.filter((p) => p.loc.includes("/en/"));
-  const zhPages = pages.filter((p) => p.loc.includes("/zh/"));
 
   const enSitemapXml = generateSitemapXml(enPages);
-  const zhSitemapXml = generateSitemapXml(zhPages);
 
   // Generate sitemap index
   const sitemapIndex = generateSitemapIndex();
@@ -180,17 +174,14 @@ function main() {
 
   fs.writeFileSync(path.join(publicDir, "sitemap.xml"), sitemapIndex);
   fs.writeFileSync(path.join(publicDir, "sitemap-en.xml"), enSitemapXml);
-  fs.writeFileSync(path.join(publicDir, "sitemap-zh.xml"), zhSitemapXml);
 
   console.log(`Generated sitemap.xml with ${pages.length} URLs`);
   console.log(`  - English: ${enPages.length} pages`);
-  console.log(`  - Chinese: ${zhPages.length} pages`);
 
   // Also write to out directory if it exists (after build)
   if (fs.existsSync(OUTPUT_DIR)) {
     fs.writeFileSync(path.join(OUTPUT_DIR, "sitemap.xml"), sitemapIndex);
     fs.writeFileSync(path.join(OUTPUT_DIR, "sitemap-en.xml"), enSitemapXml);
-    fs.writeFileSync(path.join(OUTPUT_DIR, "sitemap-zh.xml"), zhSitemapXml);
     console.log("Also copied to out/ directory");
   }
 }

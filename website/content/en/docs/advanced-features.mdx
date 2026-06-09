@@ -1,6 +1,6 @@
 ---
 title: Advanced Features
-description: Master advanced acs features - symlink support for Skills, performance optimization (hash-based detection, parallel ops), multi-language CLI (en/zh), rollback safety, and CI/CD integration.
+description: Master advanced acs features - symlink support for Skills, performance optimization (hash-based detection, parallel ops), rollback safety, and CI/CD integration.
 ---
 
 # Advanced Features
@@ -141,52 +141,6 @@ All writes use atomic operations:
 3. Atomic rename
 
 **Result**: Crash-safe, no partial writes
-
----
-
-## Multi-Language CLI (v1.2+)
-
-acs supports English and Chinese (中文) interfaces.
-
-### Setting Language
-
-#### User-Level (Global)
-
-Edit `~/.acs.json`:
-
-```json
-{
-  "language": "en"  // or "zh"
-}
-```
-
-#### Environment Variable
-
-```bash
-export VIBE_SYNC_LANG=zh
-acs sync
-```
-
-### Supported Languages
-
-- `en` - English (default)
-- `zh` - 简体中文 (Simplified Chinese)
-
-### Example Output
-
-**English**:
-```
-📖 Reading source (claude-code)...
-  ✓ Found 3 skills
-  ✓ Found 2 MCP servers
-```
-
-**中文**:
-```
-📖 正在读取源配置 (claude-code)...
-  ✓ 找到 3 个技能
-  ✓ 找到 2 个 MCP 服务器
-```
 
 ---
 

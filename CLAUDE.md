@@ -24,11 +24,11 @@ Source (Claude Code) → Normalize → Diff → Plan → Compile → Atomic Writ
 ```
 Before ANY work:
 1. Read TASKS.md → Find current phase & task
-2. Read docs/prd.md Section 2 → Config formats (MOST IMPORTANT!)
+2. Read docs/ADVANCED.md → Config formats (MOST IMPORTANT!)
 3. Follow TDD → Write tests FIRST
 ```
 
-### 2. Config Format Precision (See PRD Section 2.2)
+### 2. Config Format Precision (See docs/ADVANCED.md)
 
 ```typescript
 // ⚠️ CRITICAL: Each tool has DIFFERENT formats
@@ -88,39 +88,13 @@ await atomicWrite(path, content);
 | Document                            | When to Read      | Contains                                |
 | ----------------------------------- | ----------------- | --------------------------------------- |
 | **TASKS.md**                        | Before every task | Current phase, task breakdown, progress |
-| **docs/prd.md**                     | When implementing | **Complete spec, config formats**       |
-| **docs/config.md**                  | When needed       | Project configuration values            |
-| **.claude/commands/do-task.md**     | Shortcut          | TDD workflow, patterns, validation      |
-| **.claude/commands/create-task.md** | Shortcut          | Task creation templates                 |
+| **docs/ADVANCED.md**                | When implementing | **Config formats, per-tool paths, CLI** |
 
-**PRD Section Quick Lookup:**
+**Where to look:**
 
-- **Section 2** (Config Formats) ← **READ THIS BEFORE ADAPTERS**
-- Section 4 (CLI Commands) ← Before CLI work
-- Section 5 (Security) ← Before security work
-- Section 6 (Adapter Architecture) ← Before adapter design
-- Section 7 (Diff & Plan) ← Before diff/plan work
-- Section 8 (MVP Roadmap) ← For scope validation
-
----
-
-## 🚀 Quick Start Commands
-
-**Execute tasks:**
-
-```bash
-/do-task next         # Start next task
-/do-task Phase 1.1    # Specific task
-```
-
-**Create tasks:**
-
-```bash
-/create-task feature Add feature name
-/create-task bugfix Fix issue description
-```
-
-These commands auto-read TASKS.md, PRD, and guide TDD workflow.
+- **Config formats / per-tool paths** ← `docs/ADVANCED.md` (**READ BEFORE ADAPTERS**)
+- **CLI commands & sync modes** ← `docs/ADVANCED.md`
+- **Adapter architecture, diff & plan** ← the source under `cli/src/adapters/` and `cli/src/core/`
 
 ---
 
@@ -151,7 +125,7 @@ These commands auto-read TASKS.md, PRD, and guide TDD workflow.
 
 ---
 
-## ⚠️ Common Mistakes (Full list in PRD Section 2)
+## ⚠️ Common Mistakes (Full format reference in docs/ADVANCED.md)
 
 | ❌ Wrong                     | ✅ Correct             |
 | ---------------------------- | ---------------------- |
@@ -181,7 +155,7 @@ These commands auto-read TASKS.md, PRD, and guide TDD workflow.
 **ASK before:**
 
 - Adding unlisted dependencies
-- Changing PRD specifications
+- Changing documented config-format specs
 - Skipping phases
 - Force operations
 
@@ -225,7 +199,7 @@ acs/                  # Project root
 
 - [ ] Tests written FIRST (TDD)
 - [ ] Tests pass + typecheck + lint
-- [ ] Config formats match PRD exactly
+- [ ] Config formats match docs/ADVANCED.md exactly
 - [ ] Env vars NOT expanded
 - [ ] Atomic writes used
 - [ ] Task marked `[x]` in TASKS.md
@@ -244,10 +218,10 @@ acs/                  # Project root
 
 1. This file (CLAUDE.md) - 5 min
 2. TASKS.md - Current phase - 5 min
-3. PRD Section 2 (Config Formats) - 10 min ← CRITICAL
-4. PRD other sections - As needed
+3. docs/ADVANCED.md (Config Formats) - 10 min ← CRITICAL
+4. Source under cli/src - As needed
 
-**Then:** Use `/do-task next` to start.
+**Then:** pick the next task from TASKS.md and follow the TDD workflow.
 
 ---
 

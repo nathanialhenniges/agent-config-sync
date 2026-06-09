@@ -15,42 +15,17 @@ describe("i18n Utilities", () => {
   });
 
   describe("detectSystemLanguage", () => {
-    it("should detect English from LANG=en_US.UTF-8", () => {
+    it("should always resolve to English (acs is English-only)", () => {
       const originalLang = process.env.LANG;
+
       process.env.LANG = "en_US.UTF-8";
+      expect(detectSystemLanguage()).toBe("en");
 
-      const lang = detectSystemLanguage();
-      expect(lang).toBe("en");
-
-      process.env.LANG = originalLang;
-    });
-
-    it("should detect Chinese from LANG=zh_CN.UTF-8", () => {
-      const originalLang = process.env.LANG;
-      process.env.LANG = "zh_CN.UTF-8";
-
-      const lang = detectSystemLanguage();
-      expect(lang).toBe("zh");
-
-      process.env.LANG = originalLang;
-    });
-
-    it("should default to English for unknown locale", () => {
-      const originalLang = process.env.LANG;
       process.env.LANG = "fr_FR.UTF-8";
+      expect(detectSystemLanguage()).toBe("en");
 
-      const lang = detectSystemLanguage();
-      expect(lang).toBe("en");
-
-      process.env.LANG = originalLang;
-    });
-
-    it("should default to English when LANG is not set", () => {
-      const originalLang = process.env.LANG;
       delete process.env.LANG;
-
-      const lang = detectSystemLanguage();
-      expect(lang).toBe("en");
+      expect(detectSystemLanguage()).toBe("en");
 
       process.env.LANG = originalLang;
     });
@@ -62,13 +37,6 @@ describe("i18n Utilities", () => {
 
       const translation = t("common.yes");
       expect(translation).toBe("Yes");
-    });
-
-    it("should load Chinese translations", async () => {
-      await loadLanguage("zh");
-
-      const translation = t("common.yes");
-      expect(translation).toBe("是");
     });
 
     it("should throw error for unsupported language", async () => {
@@ -120,11 +88,8 @@ describe("i18n Utilities", () => {
       expect(translation).toBe("Reading {tool} configuration...");
     });
 
-    it("should switch language dynamically", async () => {
+    it("should keep English when set to English", async () => {
       expect(t("common.yes")).toBe("Yes");
-
-      await setLanguage("zh");
-      expect(t("common.yes")).toBe("是");
 
       await setLanguage("en");
       expect(t("common.yes")).toBe("Yes");
@@ -132,14 +97,13 @@ describe("i18n Utilities", () => {
   });
 
   describe("getCurrentLanguage", () => {
-    it("should return default language before loading", () => {
-      const lang = getCurrentLanguage();
-      expect(["en", "zh"]).toContain(lang);
+    it("should return English", () => {
+      expect(getCurrentLanguage()).toBe("en");
     });
 
-    it("should return current language after loading", async () => {
-      await loadLanguage("zh");
-      expect(getCurrentLanguage()).toBe("zh");
+    it("should return English after loading", async () => {
+      await loadLanguage("en");
+      expect(getCurrentLanguage()).toBe("en");
 
       await setLanguage("en");
       expect(getCurrentLanguage()).toBe("en");
@@ -156,10 +120,6 @@ describe("i18n Utilities", () => {
       await loadLanguage("en");
       const translation = t("common.yes");
       expect(translation).toBe("Yes");
-
-      await setLanguage("zh");
-      const zhTranslation = t("common.yes");
-      expect(zhTranslation).toBe("是");
     });
 
     it("should handle numeric interpolation values", () => {

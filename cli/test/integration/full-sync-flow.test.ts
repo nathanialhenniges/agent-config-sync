@@ -18,7 +18,6 @@ vi.mock("@src/utils/config-initializer.js", async (importOriginal) => {
     await importOriginal<typeof import("@src/utils/config-initializer.js")>();
   return {
     ...actual,
-    ensureLanguageConfig: vi.fn().mockResolvedValue("en"),
     ensureConfig: vi
       .fn()
       .mockImplementation(async (projectDir, isUserLevel) => {

@@ -39,14 +39,13 @@ vi.mock("inquirer", () => ({
   },
 }));
 
-// Mock ensureLanguageConfig to skip language prompt
+// Use the real config-initializer (acs is English-only; no language prompt).
 vi.mock("@src/utils/config-initializer.js", async () => {
   const actual = await vi.importActual<
     typeof import("@src/utils/config-initializer.js")
   >("@src/utils/config-initializer.js");
   return {
     ...actual,
-    ensureLanguageConfig: vi.fn().mockResolvedValue("en"),
   };
 });
 

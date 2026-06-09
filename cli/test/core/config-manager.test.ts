@@ -289,21 +289,23 @@ describe("Config Manager", () => {
       );
     });
 
-    it("should accept valid language preference", () => {
-      const config: AcsConfig = {
+    it("should accept legacy config with language field (ignored gracefully)", () => {
+      // acs is English-only; legacy configs may still carry `language: "zh"`.
+      // Loading such a config must not throw.
+      const config = {
         version: "3.0.0",
         level: "user",
         source_tool: "claude-code",
         target_tools: ["cursor"],
         sync_config: { skills: true, mcp: true },
         language: "zh",
-      };
+      } as AcsConfig;
 
       const result = validateConfig(config);
       expect(result.valid).toBe(true);
     });
 
-    it("should accept config without language (backwards compatible)", () => {
+    it("should accept config without a language field", () => {
       const config: AcsConfig = {
         version: "3.0.0",
         level: "user",
@@ -314,36 +316,6 @@ describe("Config Manager", () => {
 
       const result = validateConfig(config);
       expect(result.valid).toBe(true);
-    });
-
-    it("should reject invalid language value", () => {
-      const config = {
-        version: "3.0.0",
-        level: "user",
-        source_tool: "claude-code",
-        target_tools: ["cursor"],
-        sync_config: { skills: true, mcp: true },
-        language: "fr", // Should be 'en' or 'zh'
-      } as Omit<AcsConfig, "language">;
-
-      const result = validateConfig(config);
-      expect(result.valid).toBe(false);
-      expect(result.errors).toContain("language must be 'en' or 'zh'");
-    });
-
-    it("should reject language with invalid type", () => {
-      const config = {
-        version: "3.0.0",
-        level: "user",
-        source_tool: "claude-code",
-        target_tools: ["cursor"],
-        sync_config: { skills: true, mcp: true },
-        language: 123, // Should be string
-      } as Omit<AcsConfig, "language">;
-
-      const result = validateConfig(config);
-      expect(result.valid).toBe(false);
-      expect(result.errors).toContain("language must be 'en' or 'zh'");
     });
   });
 
@@ -522,52 +494,6 @@ describe("Config Manager", () => {
 
       // Should inherit from user config
       expect(merged.use_symlinks_for_skills).toBe(true);
-    });
-
-    it("should preserve language preference from user config", () => {
-      const userConfig: AcsConfig = {
-        version: "3.0.0",
-        level: "user",
-        source_tool: "claude-code",
-        target_tools: ["cursor"],
-        sync_config: { skills: true, mcp: true },
-        language: "zh",
-      };
-
-      const projectConfig: AcsConfig = {
-        version: "3.0.0",
-        level: "project",
-        source_tool: "claude-code",
-        target_tools: ["cursor", "opencode"],
-        sync_config: { skills: true, mcp: false },
-      };
-
-      const merged = mergeConfigs(userConfig, projectConfig);
-
-      // Language should come from user config (user preference)
-      expect(merged.language).toBe("zh");
-    });
-
-    it("should not have language if neither config has it", () => {
-      const userConfig: AcsConfig = {
-        version: "3.0.0",
-        level: "user",
-        source_tool: "claude-code",
-        target_tools: ["cursor"],
-        sync_config: { skills: true, mcp: true },
-      };
-
-      const projectConfig: AcsConfig = {
-        version: "3.0.0",
-        level: "project",
-        source_tool: "claude-code",
-        target_tools: ["cursor", "opencode"],
-        sync_config: { skills: true, mcp: false },
-      };
-
-      const merged = mergeConfigs(userConfig, projectConfig);
-
-      expect(merged.language).toBeUndefined();
     });
 
     it("should merge agents and commands config fields (not drop them)", () => {

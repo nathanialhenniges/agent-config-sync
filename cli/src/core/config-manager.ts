@@ -189,11 +189,6 @@ export function mergeConfigs(
     merged.use_symlinks_for_skills = useSymlinks;
   }
 
-  // Add language preference from user config (user preference, not overridden by project)
-  if (userConfig.language !== undefined) {
-    merged.language = userConfig.language;
-  }
-
   return merged;
 }
 
@@ -248,11 +243,6 @@ function formatZodIssue(issue: ZodIssue): string {
   if (path === "use_symlinks_for_skills" && issue.code === "invalid_type") {
     message = "use_symlinks_for_skills must be a boolean";
     includePath = false;
-  } else if (path === "language") {
-    if (issue.code === "invalid_type" || issue.code === "invalid_value") {
-      message = "language must be 'en' or 'zh'";
-      includePath = false;
-    }
   }
 
   return path && includePath ? `${path}: ${message}` : message;

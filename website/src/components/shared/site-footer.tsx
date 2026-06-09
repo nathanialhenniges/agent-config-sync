@@ -23,7 +23,7 @@ const socialLinks = Object.entries(socialLinksConfig)
     Icon: socialIconMap[key as keyof typeof socialIconMap],
   }));
 
-export function SiteFooter({ lang = "en" }: { lang?: "en" | "zh" }) {
+export function SiteFooter() {
   return (
     <footer className="bg-background border-t">
       <div className="container mx-auto px-4 py-12 md:py-16">
@@ -37,7 +37,7 @@ export function SiteFooter({ lang = "en" }: { lang?: "en" | "zh" }) {
               {siteConfig.name}
             </Link>
             <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">
-              {footerConfig.description[lang]}
+              {footerConfig.description}
             </p>
           </div>
 
