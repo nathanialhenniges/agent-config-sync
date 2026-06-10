@@ -10,7 +10,11 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { cwd } from "node:process";
 import type { ToolName } from "@src/types/config.js";
-import type { Manifest, ItemType } from "@src/types/manifest.js";
+import type {
+  Manifest,
+  ItemType,
+  SkillPlacement,
+} from "@src/types/manifest.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 import { debug } from "@src/utils/logger.js";
 
@@ -32,7 +36,7 @@ export function getProjectCacheDir(projectDir?: string): string {
     realDir = dir;
   }
   const hash = createHash("sha256").update(realDir).digest("hex").slice(0, 16);
-  return join(homedir(), ".acs", "cache", hash);
+  return join(process.env.ACS_HOME ?? homedir(), ".acs", "cache", hash);
 }
 
 /**
@@ -52,7 +56,7 @@ export function getManifestPath(projectDir?: string): string {
  */
 export function createEmptyManifest(): Manifest {
   return {
-    version: "1.0.0",
+    version: "2.0.0",
     last_synced: new Date().toISOString(),
     items: {},
   };
@@ -159,6 +163,7 @@ export function updateAfterCreate(
   name: string,
   hash: string,
   targetTool: ToolName,
+  placement?: SkillPlacement,
 ): void {
   const key = getItemKey(type, name);
   const now = new Date().toISOString();
@@ -179,7 +184,9 @@ export function updateAfterCreate(
     synced: true,
     hash,
     last_synced: now,
+    ...(type === "skill" && placement ? { placement } : {}),
   };
+  manifest.version = "2.0.0";
 }
 
 /**
@@ -199,6 +206,7 @@ export function updateAfterUpdate(
   name: string,
   newHash: string,
   targetTool: ToolName,
+  placement?: SkillPlacement,
 ): void {
   const key = getItemKey(type, name);
   const item = manifest.items[key];
@@ -218,7 +226,9 @@ export function updateAfterUpdate(
     synced: true,
     hash: newHash,
     last_synced: now,
+    ...(type === "skill" && placement ? { placement } : {}),
   };
+  manifest.version = "2.0.0";
 }
 
 /**
@@ -246,6 +256,7 @@ export function updateAfterDelete(
 
   // Remove target entry
   delete item.targets[targetTool];
+  manifest.version = "2.0.0";
 }
 
 /**

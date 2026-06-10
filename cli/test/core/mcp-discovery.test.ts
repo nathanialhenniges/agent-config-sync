@@ -1,16 +1,15 @@
 import mockFs from "mock-fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  discoverAccountConnectors,
+  discoverClaudeProjectServers,
+} from "@src/core/mcp-discovery.js";
 
 const FAKE_HOME = "/home-x";
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>();
   return { ...actual, homedir: () => FAKE_HOME };
 });
-
-import {
-  discoverAccountConnectors,
-  discoverClaudeProjectServers,
-} from "@src/core/mcp-discovery.js";
 
 describe("mcp-discovery", () => {
   afterEach(() => mockFs.restore());

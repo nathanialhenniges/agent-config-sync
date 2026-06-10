@@ -10,12 +10,15 @@
  * @since fork
  */
 
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { cwd } from "node:process";
 import chalk from "chalk";
 import { detectTools } from "@src/commands/init.js";
 import {
-  applyDirectional,
+  applyPreparedDirectional,
   converge,
+  prepareDirectional,
   type RunResult,
   type SurfaceSelection,
 } from "@src/core/sync-runner.js";
@@ -44,9 +47,55 @@ function isCollectionKey(key: SurfaceKey): key is CollectionKey {
   return (COLLECTION_KEYS as readonly SurfaceKey[]).includes(key);
 }
 
+export interface InteractiveContext {
+  level: ConfigLevel;
+  projectDir: string;
+  scopeLabel: "user" | "project" | "directory";
+}
+
+export function resolveInteractiveContext(params: {
+  user?: boolean;
+  cwd: string;
+  home?: string;
+}): InteractiveContext {
+  const currentDir = resolve(params.cwd);
+  const homeDir = params.home ? resolve(params.home) : undefined;
+
+  if (params.user || (homeDir !== undefined && currentDir === homeDir)) {
+    return {
+      level: "user",
+      projectDir: homeDir ?? currentDir,
+      scopeLabel: "user",
+    };
+  }
+
+  let cursor = currentDir;
+  while (true) {
+    if (existsSync(join(cursor, ".git"))) {
+      return {
+        level: "project",
+        projectDir: currentDir,
+        scopeLabel: "project",
+      };
+    }
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+
+  return {
+    level: "project",
+    projectDir: currentDir,
+    scopeLabel: "directory",
+  };
+}
+
 export async function runInteractive(opts: { user?: boolean }): Promise<void> {
-  const level: ConfigLevel = opts.user ? "user" : "project";
-  const projectDir = opts.user ? (process.env.HOME ?? cwd()) : cwd();
+  const { level, projectDir, scopeLabel } = resolveInteractiveContext({
+    cwd: cwd(),
+    ...(opts.user !== undefined ? { user: opts.user } : {}),
+    ...(process.env.HOME ? { home: process.env.HOME } : {}),
+  });
 
   console.log("");
 
@@ -58,7 +107,7 @@ export async function runInteractive(opts: { user?: boolean }): Promise<void> {
     );
     console.log(
       chalk.gray(
-        `Detected: ${detected.join(", ") || "none"}  (${level} scope: ${projectDir})`,
+        `Detected: ${detected.join(", ") || "none"}  (${scopeLabel} scope: ${projectDir})`,
       ),
     );
     return;
@@ -69,6 +118,8 @@ export async function runInteractive(opts: { user?: boolean }): Promise<void> {
     tools: detected,
     projectDir,
     level,
+    scopeLabel,
+    ...(process.env.HOME ? { homeDir: process.env.HOME } : {}),
   });
   console.log(renderOverview(overview) + "\n");
 
@@ -112,12 +163,22 @@ async function runUpdate(
     surfaces,
   );
 
+  const prepared = await prepareDirectional({
+    source,
+    target,
+    projectDir,
+    level,
+    surfaces,
+    selection,
+  });
   const previews = await buildPreview({
     sourceTool: source,
     targetTool: target,
     projectDir,
     level,
     surfaces,
+    selection,
+    prepared,
   });
   console.log("\n" + chalk.bold("Preview of changes") + "\n");
   console.log(renderPreview(previews));
@@ -129,14 +190,7 @@ async function runUpdate(
   }
 
   console.log(chalk.bold("\nApplying…"));
-  const res = await applyDirectional({
-    source,
-    target,
-    projectDir,
-    level,
-    surfaces,
-    selection,
-  });
+  const res = await applyPreparedDirectional(prepared);
   console.log(renderRunSummary(res));
 }
 

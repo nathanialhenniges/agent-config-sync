@@ -181,6 +181,55 @@ describe("doctor", () => {
         ),
       ).toBe(true);
     });
+
+    it("reports skill roots, legacy placements, disabled skills, and conflicts", async () => {
+      mockFs({
+        [FIX_HOME]: { ".acs": { cache: {} } },
+        "/proj": {
+          ".git": {},
+          ".acs.json": JSON.stringify({
+            version: "1.0",
+            level: "project",
+            source_tool: "codex",
+            target_tools: ["claude-code"],
+            sync_config: { skills: true, mcp: false },
+          }),
+          ".agents": {
+            skills: {
+              deploy: { "SKILL.md": "canonical" },
+              disabled: { "SKILL.md": "disabled" },
+            },
+          },
+          ".codex": {
+            "config.toml": `[[skills.config]]
+path = "/proj/.agents/skills/disabled/SKILL.md"
+enabled = false
+`,
+            skills: {
+              deploy: { "SKILL.md": "legacy conflict" },
+            },
+          },
+          ".claude": {},
+        },
+      });
+
+      const result = await runDiagnostics("/proj", "project");
+      const skills = result.sections.find(
+        (section) => section.title === "Skill inventory",
+      );
+      const messages = skills?.checks.map((check) => check.message) ?? [];
+
+      expect(
+        messages.some((message) => message.includes("codex:project:shared:0")),
+      ).toBe(true);
+      expect(messages.some((message) => /1 legacy/i.test(message))).toBe(true);
+      expect(messages.some((message) => /1 disabled/i.test(message))).toBe(
+        true,
+      );
+      expect(
+        messages.some((message) => /conflict.*deploy/i.test(message)),
+      ).toBe(true);
+    });
   });
 
   describe("runDoctorFix", () => {
@@ -320,6 +369,42 @@ describe("doctor", () => {
       expect(report.itemsWritten).toBeGreaterThan(0);
       // a human-readable detail mentioning the target tool
       expect(report.details.some((d) => d.includes("cursor"))).toBe(true);
+    });
+
+    it("--fix explicitly migrates a legacy Codex target before syncing it", async () => {
+      mockFs({
+        [FIX_HOME]: { ".acs": { cache: {} } },
+        "/proj": {
+          ".git": {},
+          ".acs.json": JSON.stringify({
+            version: "1.0",
+            level: "project",
+            source_tool: "claude-code",
+            target_tools: ["codex"],
+            sync_config: { skills: true, mcp: false },
+          }),
+          ".claude": {
+            skills: {
+              deploy: { "SKILL.md": "current workflow" },
+            },
+          },
+          ".codex": {
+            skills: {
+              deploy: { "SKILL.md": "legacy workflow" },
+            },
+          },
+        },
+      });
+
+      const report = await runDoctorFix("/proj", "project");
+
+      expect(report.migratedLegacySkills).toEqual(["codex:deploy"]);
+      expect(
+        await readFile("/proj/.agents/skills/deploy/SKILL.md", "utf-8"),
+      ).toContain("current workflow");
+      await expect(
+        readFile("/proj/.codex/skills/deploy/SKILL.md", "utf-8"),
+      ).rejects.toThrow();
     });
   });
 

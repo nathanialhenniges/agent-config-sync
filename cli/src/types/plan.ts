@@ -3,7 +3,7 @@
  * Defines the structure of diff results and sync plans
  */
 
-import type { ToolName } from "./config.js";
+import type { ConfigLevel, ToolName } from "./config.js";
 import type { ItemType } from "./manifest.js";
 
 /**
@@ -29,6 +29,18 @@ export interface Operation {
   newHash?: string;
   /** Reason for skip (for skip operations) */
   reason?: string;
+  /** Stable source candidate identity for origin-aware skill operations. */
+  sourceRef?: string;
+  /** Canonical source entry path. */
+  sourcePath?: string;
+  /** Selected writable destination root. */
+  destinationRootId?: string;
+  /** Exact destination path for this placement. */
+  destinationPath?: string;
+  /** Scope of the destination placement. */
+  scope?: ConfigLevel;
+  /** Materialization mode used by the executor. */
+  writeMode?: "copy" | "symlink";
 }
 
 /**

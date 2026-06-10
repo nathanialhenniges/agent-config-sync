@@ -24,6 +24,7 @@ import {
 } from "@src/core/mcp-discovery.js";
 import type { NormalizedSettings } from "@src/core/settings-mapper.js";
 import type { ConfigLevel, ToolName } from "@src/types/config.js";
+import type { SkillInventory } from "@src/types/skills.js";
 import {
   SURFACE_LABELS,
   SURFACE_ORDER,
@@ -37,6 +38,12 @@ export interface ToolSurfaceCell {
   supported: boolean;
   count: number;
   items: string[];
+  itemHashes?: Record<string, string>;
+  managedCount?: number;
+  readOnlyCount?: number;
+  legacyCount?: number;
+  inheritedCount?: number;
+  conflicts?: string[];
 }
 
 export interface OverviewSurface {
@@ -45,13 +52,19 @@ export interface OverviewSurface {
   /** True when all SUPPORTED tools agree (identical item set / content). */
   inSync: boolean;
   perTool: ToolSurfaceCell[];
-  /** Per tool: names it has that at least one other supported tool lacks. */
+  /** Per tool: names exclusively present in that tool. */
   onlyIn: Partial<Record<ToolName, string[]>>;
+  /** Per tool: managed names absent from that tool. */
+  missingFrom?: Partial<Record<ToolName, string[]>>;
+  /** Managed names present with different content hashes. */
+  contentDiffers?: string[];
 }
 
 export interface Overview {
   tools: ToolName[];
   level: ConfigLevel;
+  scopeLabel?: "user" | "project" | "directory";
+  scopePath?: string;
   surfaces: OverviewSurface[];
   /**
    * Claude-only extras shown for awareness, not part of the syncable comparison:
@@ -68,13 +81,26 @@ type CollectionKey = (typeof COLLECTION_KEYS)[number];
 /** Which adapter read backs each collection surface. */
 const COLLECTION_READER: Record<
   CollectionKey,
-  (a: ToolAdapter) => Promise<{ name: string }[]>
+  (a: ToolAdapter) => Promise<{ name: string; hash: string }[]>
 > = {
   skills: (a) => a.readSkills(),
   mcp: (a) => a.readMCPServers(),
   commands: (a) => a.readCommands(),
   agents: (a) => a.readAgents(),
 };
+
+interface SkillDiscoveryReader {
+  discoverSkills(): Promise<SkillInventory>;
+}
+
+function asSkillDiscoveryReader(
+  adapter: ToolAdapter,
+): SkillDiscoveryReader | null {
+  return typeof (adapter as Partial<SkillDiscoveryReader>).discoverSkills ===
+    "function"
+    ? (adapter as SkillDiscoveryReader)
+    : null;
+}
 
 // ── Runtime capability narrowing (fork-only methods on concrete adapters) ────
 
@@ -123,33 +149,55 @@ function settingsEqual(
  * supported tool (i.e. names at least one other supported tool is missing).
  */
 function diffCollections(
-  cells: { tool: ToolName; supported: boolean; items: string[] }[],
-): { inSync: boolean; onlyIn: Partial<Record<ToolName, string[]>> } {
+  cells: {
+    tool: ToolName;
+    supported: boolean;
+    items: string[];
+    itemHashes?: Record<string, string>;
+  }[],
+): {
+  inSync: boolean;
+  onlyIn: Partial<Record<ToolName, string[]>>;
+  missingFrom: Partial<Record<ToolName, string[]>>;
+  contentDiffers: string[];
+} {
   const supported = cells.filter((c) => c.supported);
-  // Intersection of names present in every supported tool.
-  let shared: Set<string> | null = null;
+  const union = new Set<string>();
   for (const c of supported) {
-    const names = new Set<string>(c.items);
-    if (shared === null) {
-      shared = names;
-    } else {
-      const next = new Set<string>();
-      for (const n of shared) if (names.has(n)) next.add(n);
-      shared = next;
-    }
+    for (const name of c.items) union.add(name);
   }
-  const intersection = shared ?? new Set<string>();
 
   const onlyIn: Partial<Record<ToolName, string[]>> = {};
+  const missingFrom: Partial<Record<ToolName, string[]>> = {};
+  const contentDiffers: string[] = [];
   let inSync = true;
+
   for (const c of supported) {
-    const extras = c.items.filter((n) => !intersection.has(n)).sort();
-    if (extras.length > 0) {
-      onlyIn[c.tool] = extras;
+    const present = new Set(c.items);
+    const missing = [...union].filter((name) => !present.has(name)).sort();
+    missingFrom[c.tool] = missing;
+    if (missing.length > 0) inSync = false;
+  }
+
+  for (const name of [...union].sort()) {
+    const presentIn = supported.filter((cell) => cell.items.includes(name));
+    if (presentIn.length === 1) {
+      const tool = presentIn[0]!.tool;
+      onlyIn[tool] = [...(onlyIn[tool] ?? []), name];
+    }
+
+    const hashes = new Set(
+      presentIn
+        .map((cell) => cell.itemHashes?.[name])
+        .filter((hash): hash is string => typeof hash === "string"),
+    );
+    if (hashes.size > 1) {
+      contentDiffers.push(name);
       inSync = false;
     }
   }
-  return { inSync, onlyIn };
+
+  return { inSync, onlyIn, missingFrom, contentDiffers };
 }
 
 // ── Public API ─────────────────────────────────────────────────────────────
@@ -162,11 +210,18 @@ export async function computeOverview(params: {
   tools: ToolName[];
   projectDir: string;
   level: ConfigLevel;
+  scopeLabel?: "user" | "project" | "directory";
+  homeDir?: string;
 }): Promise<Overview> {
-  const { tools, projectDir, level } = params;
+  const { tools, projectDir, level, scopeLabel, homeDir } = params;
   const adapters = tools.map((tool) => ({
     tool,
-    adapter: getAdapter({ tool, baseDir: projectDir, level }),
+    adapter: getAdapter({
+      tool,
+      baseDir: projectDir,
+      level,
+      ...(homeDir ? { homeDir } : {}),
+    }),
   }));
 
   const surfaceMap = new Map<SurfaceKey, OverviewSurface>();
@@ -177,19 +232,75 @@ export async function computeOverview(params: {
     const perTool: ToolSurfaceCell[] = await Promise.all(
       adapters.map(async ({ tool, adapter }) => {
         const supported = Boolean(adapter.getCapabilities()[key]);
-        const items = supported
-          ? (await read(adapter)).map((i) => i.name).sort()
-          : [];
-        return { tool, supported, count: items.length, items };
+        if (!supported) return { tool, supported, count: 0, items: [] };
+
+        if (key === "skills") {
+          const discovery = asSkillDiscoveryReader(adapter);
+          if (discovery) {
+            const inventory = await discovery.discoverSkills();
+            const managed = inventory.managedCandidates;
+            const items = managed.map((candidate) => candidate.name).sort();
+            return {
+              tool,
+              supported,
+              count:
+                level === "project"
+                  ? managed.length
+                  : inventory.effectiveCandidates.length,
+              items,
+              itemHashes: Object.fromEntries(
+                managed.map((candidate) => [candidate.name, candidate.hash]),
+              ),
+              managedCount: managed.length,
+              readOnlyCount:
+                level === "project"
+                  ? inventory.effectiveCandidates.filter(
+                      (candidate) =>
+                        candidate.root.scope === "project" &&
+                        !candidate.syncEligible,
+                    ).length
+                  : inventory.effectiveCandidates.filter(
+                      (candidate) => !candidate.syncEligible,
+                    ).length,
+              legacyCount: inventory.candidates.filter(
+                (candidate) =>
+                  candidate.root.kind === "legacy" &&
+                  (level === "user" || candidate.root.scope === "project"),
+              ).length,
+              inheritedCount:
+                level === "project"
+                  ? inventory.effectiveCandidates.filter(
+                      (candidate) => candidate.root.scope !== "project",
+                    ).length
+                  : 0,
+              conflicts: inventory.conflicts.map((conflict) => conflict.name),
+            };
+          }
+        }
+
+        const collection = await read(adapter);
+        const items = collection.map((item) => item.name).sort();
+        return {
+          tool,
+          supported,
+          count: items.length,
+          items,
+          itemHashes: Object.fromEntries(
+            collection.map((item) => [item.name, item.hash]),
+          ),
+        };
       }),
     );
-    const { inSync, onlyIn } = diffCollections(perTool);
+    const { inSync, onlyIn, missingFrom, contentDiffers } =
+      diffCollections(perTool);
     surfaceMap.set(key, {
       key,
       label: SURFACE_LABELS[key],
       inSync,
       perTool,
       onlyIn,
+      missingFrom,
+      contentDiffers,
     });
   }
 
@@ -202,15 +313,18 @@ export async function computeOverview(params: {
   const overview: Overview = {
     tools,
     level,
+    scopeLabel: scopeLabel ?? level,
+    scopePath: projectDir,
     surfaces: SURFACE_ORDER.map((k) => surfaceMap.get(k)!),
   };
 
   // Claude-only extras: per-project servers + account connectors. At project
   // scope the current project's servers are already on the board, so exclude it.
   if (tools.includes("claude-code")) {
-    overview.claudeExtras = await discoverClaudeExtras(
-      level === "project" ? { exclude: projectDir } : {},
-    );
+    overview.claudeExtras = await discoverClaudeExtras({
+      ...(level === "project" ? { exclude: projectDir } : {}),
+      ...(homeDir ? { homeDir } : {}),
+    });
   }
 
   return overview;
@@ -337,7 +451,7 @@ function countsLine(s: OverviewSurface, tools: ToolName[]): string {
   return tools
     .map((t) => {
       const c = s.perTool.find((x) => x.tool === t)!;
-      const v = !c.supported
+      let v = !c.supported
         ? chalk.dim(glyph.na)
         : c.count === 0
           ? chalk.dim("0")
@@ -346,6 +460,24 @@ function countsLine(s: OverviewSurface, tools: ToolName[]): string {
             : s.onlyIn[t]?.length
               ? chalk.yellow(`${c.count}`)
               : chalk.white(`${c.count}`);
+      if (c.supported && c.managedCount !== undefined) {
+        const details: string[] = [];
+        if (c.managedCount !== c.count) {
+          details.push(`${c.managedCount} managed`);
+        }
+        if ((c.readOnlyCount ?? 0) > 0) {
+          details.push(`${c.readOnlyCount} read-only`);
+        }
+        if ((c.legacyCount ?? 0) > 0) {
+          details.push(`${c.legacyCount} legacy`);
+        }
+        if ((c.inheritedCount ?? 0) > 0) {
+          details.push(`${c.inheritedCount} inherited`);
+        }
+        if (details.length > 0) {
+          v += chalk.dim(` (${details.join(", ")})`);
+        }
+      }
       return `${chalk.dim(t)} ${v}`;
     })
     .join(chalk.dim("  ·  "));
@@ -368,8 +500,6 @@ function itemGrid(items: string[], indent: number, width: number): string[] {
   return rows;
 }
 
-const MAX_ITEMS = 24; // safety cap per "only in" list
-
 /**
  * Render the dashboard as per-surface cards: a header card with a one-line
  * verdict, then one block per surface (marker + label + per-tool counts), with
@@ -389,7 +519,7 @@ export function renderOverview(o: Overview): string {
       ? chalk.green(`all ${o.surfaces.length} surfaces in sync`)
       : `${chalk.green(`${inSync} in sync`)} ${chalk.dim("·")} ${chalk.yellow(`${differ} need attention`)}`;
   const headerBody =
-    `${chalk.dim("Comparing")}  ${o.tools.map((t) => chalk.cyan(t)).join(chalk.dim("  ·  "))}   ${chalk.dim(`(${o.level} scope)`)}\n` +
+    `${chalk.dim("Comparing")}  ${o.tools.map((t) => chalk.cyan(t)).join(chalk.dim("  ·  "))}   ${chalk.dim(`(${o.scopeLabel ?? o.level} scope: ${abbrevHome(o.scopePath ?? "")})`)}\n` +
     verdict;
   out.push(card(headerBody, { title: "acs" }));
   out.push("");
@@ -406,20 +536,51 @@ export function renderOverview(o: Overview): string {
     out.push(head);
 
     if (!s.inSync) {
-      for (const tool of o.tools) {
-        const extras = s.onlyIn[tool];
-        if (!extras?.length) continue;
-        const capped = extras.slice(0, MAX_ITEMS);
-        const more = extras.length - capped.length;
-        const label =
-          `only in ${tool}` + (extras.length > 1 ? ` (${extras.length})` : "");
-        const inline = capped.join(", ");
-        if (more === 0 && 5 + label.length + 2 + inline.length <= width) {
-          out.push(`     ${chalk.dim(`${label}: `)}${chalk.yellow(inline)}`);
-        } else {
-          out.push(`     ${chalk.dim(label)}`);
-          for (const row of itemGrid(capped, 7, width)) out.push(row);
-          if (more > 0) out.push(`       ${chalk.dim(`+${more} more`)}`);
+      if (isCollection(s.key)) {
+        for (const tool of o.tools) {
+          const missing = s.missingFrom?.[tool];
+          if (!missing?.length) continue;
+          const label =
+            `missing from ${tool}` +
+            (missing.length > 1 ? ` (${missing.length})` : "");
+          const inline = missing.join(", ");
+          if (5 + label.length + 2 + inline.length <= width) {
+            out.push(`     ${chalk.dim(`${label}: `)}${chalk.yellow(inline)}`);
+          } else {
+            out.push(`     ${chalk.dim(label)}`);
+            for (const row of itemGrid(missing, 7, width)) out.push(row);
+          }
+        }
+        if (s.contentDiffers?.length) {
+          const label =
+            "content differs" +
+            (s.contentDiffers.length > 1
+              ? ` (${s.contentDiffers.length})`
+              : "");
+          const inline = s.contentDiffers.join(", ");
+          if (5 + label.length + 2 + inline.length <= width) {
+            out.push(`     ${chalk.dim(`${label}: `)}${chalk.yellow(inline)}`);
+          } else {
+            out.push(`     ${chalk.dim(label)}`);
+            for (const row of itemGrid(s.contentDiffers, 7, width)) {
+              out.push(row);
+            }
+          }
+        }
+      } else {
+        for (const tool of o.tools) {
+          const extras = s.onlyIn[tool];
+          if (!extras?.length) continue;
+          const label =
+            `differs in ${tool}` +
+            (extras.length > 1 ? ` (${extras.length})` : "");
+          const inline = extras.join(", ");
+          if (5 + label.length + 2 + inline.length <= width) {
+            out.push(`     ${chalk.dim(`${label}: `)}${chalk.yellow(inline)}`);
+          } else {
+            out.push(`     ${chalk.dim(label)}`);
+            for (const row of itemGrid(extras, 7, width)) out.push(row);
+          }
         }
       }
       out.push(""); // breathing room after an expanded block

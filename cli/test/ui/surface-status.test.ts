@@ -91,4 +91,21 @@ describe("computeSurfaceStatus (claude-code -> codex)", () => {
     const board = await run();
     expect(state(board, "instructions")).toBe("in-sync");
   });
+
+  it("reports target-only managed skills as drift in safe mode", async () => {
+    mockFs({
+      [dir]: {
+        ".claude": {},
+        ".agents": {
+          skills: { targetOnly: { "SKILL.md": "target instructions" } },
+        },
+      },
+    });
+
+    const board = await run();
+    const skills = board.surfaces.find((surface) => surface.key === "skills")!;
+
+    expect(skills.state).toBe("differs");
+    expect(skills.diffCount).toBe(1);
+  });
 });

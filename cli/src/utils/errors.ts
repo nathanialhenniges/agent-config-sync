@@ -177,6 +177,49 @@ export class ValidationError extends SyncError {
   }
 }
 
+/** Error thrown when skill identity is ambiguous and writing would lose data. */
+export class SkillConflictError extends SyncError {
+  constructor(
+    public readonly skillName: string,
+    public readonly candidates: string[],
+    context: "source" | "convergence",
+  ) {
+    const qualifier =
+      context === "source"
+        ? "conflicting writable skill candidates"
+        : "conflicting skill definitions";
+    super(
+      `Cannot continue: ${qualifier} for "${skillName}": ${candidates.join(", ")}`,
+      ErrorSeverity.FATAL,
+      { skillName, candidates, context },
+    );
+    this.name = "SkillConflictError";
+
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, SkillConflictError);
+    }
+  }
+}
+
+/** Error thrown when an implicit write would duplicate a legacy Codex skill. */
+export class LegacySkillMigrationRequiredError extends SyncError {
+  constructor(
+    public readonly skillName: string,
+    public readonly legacyPath: string,
+  ) {
+    super(
+      `Cannot update legacy Codex skill "${skillName}" at ${legacyPath} implicitly. Run \`acs doctor --fix\` to migrate it to the canonical .agents/skills root first.`,
+      ErrorSeverity.FATAL,
+      { skillName, legacyPath },
+    );
+    this.name = "LegacySkillMigrationRequiredError";
+
+    if (Error.captureStackTrace) {
+      Error.captureStackTrace(this, LegacySkillMigrationRequiredError);
+    }
+  }
+}
+
 /**
  * Type guard to check if an error is a NotSupportError
  *

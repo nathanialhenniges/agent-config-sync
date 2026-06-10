@@ -1,39 +1,115 @@
-import { readFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { atomicWrite } from "./atomic-write.js";
 import * as fileOps from "./file-ops.js";
 
+export interface SupportFileDiagnostic {
+  code:
+    | "support-file-outside-root"
+    | "broken-support-symlink"
+    | "support-file-cycle";
+  path: string;
+  message: string;
+}
+
 export async function readSupportFiles(
   rootDir: string,
-  options?: { exclude?: (relativePath: string) => boolean },
+  options?: {
+    exclude?: (relativePath: string) => boolean;
+    onDiagnostic?: (diagnostic: SupportFileDiagnostic) => void;
+  },
 ): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
-  await readSupportFilesRecursive(rootDir, rootDir, result, options?.exclude);
+  const canonicalRoot = await realpath(rootDir);
+  await readSupportFilesRecursive(
+    rootDir,
+    rootDir,
+    canonicalRoot,
+    new Set<string>(),
+    result,
+    options,
+  );
   return result;
 }
 
 async function readSupportFilesRecursive(
   currentDir: string,
   rootDir: string,
+  canonicalRoot: string,
+  visitedDirectories: Set<string>,
   result: Record<string, string>,
-  exclude?: (relativePath: string) => boolean,
+  options?: {
+    exclude?: (relativePath: string) => boolean;
+    onDiagnostic?: (diagnostic: SupportFileDiagnostic) => void;
+  },
 ): Promise<void> {
+  const canonicalDirectory = await realpath(currentDir);
+  if (visitedDirectories.has(canonicalDirectory)) {
+    options?.onDiagnostic?.({
+      code: "support-file-cycle",
+      path: currentDir,
+      message: `Skipped cyclic support directory: ${currentDir}`,
+    });
+    return;
+  }
+  visitedDirectories.add(canonicalDirectory);
+
   const entries = await fileOps.readdir(currentDir, { withFileTypes: true });
 
   for (const entry of entries) {
     const fullPath = join(currentDir, entry.name);
     const relativePath = relative(rootDir, fullPath).split(sep).join("/");
 
-    if (entry.isDirectory()) {
-      await readSupportFilesRecursive(fullPath, rootDir, result, exclude);
+    if (options?.exclude?.(relativePath)) {
       continue;
     }
 
-    if (exclude?.(relativePath)) {
+    let targetPath = fullPath;
+    let targetStats;
+    const pathStats = await lstat(fullPath);
+
+    if (pathStats.isSymbolicLink()) {
+      try {
+        targetPath = await realpath(fullPath);
+        const fromRoot = relative(canonicalRoot, targetPath);
+        if (
+          fromRoot === ".." ||
+          fromRoot.startsWith(`..${sep}`) ||
+          isAbsolute(fromRoot)
+        ) {
+          options?.onDiagnostic?.({
+            code: "support-file-outside-root",
+            path: fullPath,
+            message: `Skipped support file outside skill directory: ${fullPath}`,
+          });
+          continue;
+        }
+        targetStats = await stat(fullPath);
+      } catch {
+        options?.onDiagnostic?.({
+          code: "broken-support-symlink",
+          path: fullPath,
+          message: `Skipped broken support-file symlink: ${fullPath}`,
+        });
+        continue;
+      }
+    } else {
+      targetStats = pathStats;
+    }
+
+    if (targetStats.isDirectory()) {
+      await readSupportFilesRecursive(
+        fullPath,
+        rootDir,
+        canonicalRoot,
+        visitedDirectories,
+        result,
+        options,
+      );
       continue;
     }
 
-    const content = await readFile(fullPath, "utf-8");
+    const content = await readFile(targetPath, "utf-8");
     result[relativePath] = content;
   }
 }

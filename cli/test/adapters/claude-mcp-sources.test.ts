@@ -1,14 +1,13 @@
 import mockFs from "mock-fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AdapterConfig } from "@src/adapters/base.js";
+import { ClaudeCodeAdapter } from "@src/adapters/claude-code.js";
 
 const FAKE_HOME = "/home-x";
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>();
   return { ...actual, homedir: () => FAKE_HOME };
 });
-
-import type { AdapterConfig } from "@src/adapters/base.js";
-import { ClaudeCodeAdapter } from "@src/adapters/claude-code.js";
 
 describe("ClaudeCodeAdapter — extra MCP sources", () => {
   afterEach(() => mockFs.restore());

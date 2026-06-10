@@ -1,6 +1,6 @@
 # Skill Discovery and Diff Gap Analysis
 
-**Status:** Investigation complete; implementation not started
+**Status:** Implemented on `feat/skill-discovery-reconciliation`
 **Date:** 2026-06-10
 **Observed version:** `acs 1.9.0`
 **Primary scenario:** Running bare `acs` from `/Users/am`
@@ -82,7 +82,30 @@ The investigation combined:
 - Current official Claude Code and Codex skill documentation.
 - Current OpenAI Codex loader source for root and symlink behavior.
 
-No implementation changes were made as part of this investigation.
+No implementation changes were made as part of the investigation itself.
+
+## Implementation Outcome
+
+The remediation was subsequently implemented with TDD:
+
+- Symlink-aware, containment-safe multi-root discovery with origin metadata.
+- Claude user/project/enabled-plugin inventory and Codex shared/legacy/system/
+  administrator inventory.
+- Available, managed, read-only, legacy, inherited, disabled, alias,
+  equivalent, shadowed, and conflict classifications.
+- Scope-aware, content-aware overview output with complete directional lists.
+- Origin-qualified prepared plans reused by preview and execution.
+- Conflict-safe source reads and convergence.
+- Canonical Codex `.agents/skills` writes and explicit `acs doctor --fix`
+  legacy migration.
+- Manifest v2 placement ownership with v1 read compatibility and
+  ownership-required skill pruning.
+- Skill-root and scanner diagnostics in `acs doctor`.
+
+Claude documents enterprise skills as managed configuration with highest
+precedence but does not publish a portable local directory for the
+server-managed skill bodies. ACS therefore reports locally detectable roots
+and does not treat account-managed enterprise content as a writable placement.
 
 ## Reproduction
 

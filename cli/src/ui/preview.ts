@@ -18,14 +18,19 @@ import chalk from "chalk";
 import { diffLines } from "diff";
 import type { ToolAdapter } from "@src/adapters/base.js";
 import { getAdapter } from "@src/adapters/registry.js";
-import { calculateDiff } from "@src/core/diff.js";
 import {
   normalizedToClaude,
   normalizedToCodex,
   type NormalizedSettings,
 } from "@src/core/settings-mapper.js";
+import {
+  prepareDirectional,
+  type PreparedDirectionalRun,
+  type SurfaceSelection,
+} from "@src/core/sync-runner.js";
 import type { ConfigLevel, ToolName } from "@src/types/config.js";
-import type { ItemType, Manifest } from "@src/types/manifest.js";
+import type { ItemType } from "@src/types/manifest.js";
+import type { Operation } from "@src/types/plan.js";
 import {
   SURFACE_LABELS,
   SURFACE_ORDER,
@@ -43,6 +48,12 @@ export type LineKind =
 export interface PreviewLine {
   kind: LineKind;
   text: string;
+  sourceRef?: string;
+  sourcePath?: string;
+  destinationRootId?: string;
+  destinationPath?: string;
+  scope?: ConfigLevel;
+  writeMode?: "copy" | "symlink";
 }
 
 export interface SurfacePreview {
@@ -60,12 +71,6 @@ const ITEM_TYPE_TO_SURFACE: Record<ItemType, SurfaceKey> = {
   command: "commands",
 };
 const COLLECTION_KEYS: SurfaceKey[] = ["skills", "mcp", "agents", "commands"];
-
-const EMPTY_MANIFEST: Manifest = {
-  version: "1.0.0",
-  last_synced: "",
-  items: {},
-};
 
 // ── Runtime capability narrowing ─────────────────────────────────────────────
 
@@ -121,8 +126,18 @@ export async function buildPreview(params: {
   projectDir: string;
   level: ConfigLevel;
   surfaces: SurfaceKey[];
+  selection?: SurfaceSelection;
+  prepared?: PreparedDirectionalRun;
 }): Promise<SurfacePreview[]> {
-  const { sourceTool, targetTool, projectDir, level, surfaces } = params;
+  const {
+    sourceTool,
+    targetTool,
+    projectDir,
+    level,
+    surfaces,
+    selection,
+    prepared,
+  } = params;
   const source = getAdapter({ tool: sourceTool, baseDir: projectDir, level });
   const target = getAdapter({ tool: targetTool, baseDir: projectDir, level });
   const selected = new Set(surfaces);
@@ -130,48 +145,38 @@ export async function buildPreview(params: {
 
   // --- collections (one diff covers all four) ---
   if (COLLECTION_KEYS.some((k) => selected.has(k))) {
-    const cap = target.getCapabilities();
-    const [sSkills, sMcp, sAgents, sCmd] = await Promise.all([
-      source.readSkills(),
-      source.readMCPServers(),
-      source.readAgents(),
-      source.readCommands(),
-    ]);
-    const [tSkills, tMcp, tAgents, tCmd] = await Promise.all([
-      cap.skills ? target.readSkills() : Promise.resolve([]),
-      cap.mcp ? target.readMCPServers() : Promise.resolve([]),
-      cap.agents ? target.readAgents() : Promise.resolve([]),
-      cap.commands ? target.readCommands() : Promise.resolve([]),
-    ]);
-    const diff = calculateDiff({
-      sourceSkills: sSkills,
-      targetSkills: tSkills,
-      sourceMCPServers: sMcp,
-      targetMCPServers: tMcp,
-      sourceAgents: sAgents,
-      targetAgents: tAgents,
-      sourceCommands: sCmd,
-      targetCommands: tCmd,
-      manifest: EMPTY_MANIFEST,
-      mode: "safe",
-      targetTool,
-      targetCapabilities: {
-        skills: cap.skills,
-        mcp: cap.mcp,
-        agents: cap.agents,
-        commands: cap.commands,
-      },
-    });
+    const preparedRun =
+      prepared ??
+      (await prepareDirectional({
+        source: sourceTool,
+        target: targetTool,
+        projectDir,
+        level,
+        surfaces,
+        ...(selection ? { selection } : {}),
+      }));
+    const diff = preparedRun.plan.diffs[targetTool];
 
     const byKey = new Map<SurfaceKey, PreviewLine[]>();
-    const push = (op: { itemType: ItemType; name: string }, kind: LineKind) => {
+    const push = (op: Operation, kind: LineKind) => {
       const key = ITEM_TYPE_TO_SURFACE[op.itemType];
       if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key)!.push({ kind, text: op.name });
+      byKey.get(key)!.push({
+        kind,
+        text: op.name,
+        ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
+        ...(op.sourcePath ? { sourcePath: op.sourcePath } : {}),
+        ...(op.destinationRootId
+          ? { destinationRootId: op.destinationRootId }
+          : {}),
+        ...(op.destinationPath ? { destinationPath: op.destinationPath } : {}),
+        ...(op.scope ? { scope: op.scope } : {}),
+        ...(op.writeMode ? { writeMode: op.writeMode } : {}),
+      });
     };
-    diff.toCreate.forEach((o) => push(o, "add"));
-    diff.toUpdate.forEach((o) => push(o, "change"));
-    diff.toDelete.forEach((o) => push(o, "remove"));
+    diff?.toCreate.forEach((o) => push(o, "add"));
+    diff?.toUpdate.forEach((o) => push(o, "change"));
+    diff?.toDelete.forEach((o) => push(o, "remove"));
 
     for (const key of COLLECTION_KEYS) {
       if (!selected.has(key)) continue;
@@ -283,20 +288,35 @@ async function settingsPreview(
 // ── Terminal rendering ───────────────────────────────────────────────────────
 
 function colorLine(l: PreviewLine): string {
+  const placement =
+    l.sourcePath || l.destinationPath
+      ? chalk.dim(
+          `  ${l.sourcePath ?? "managed placement"} -> ${
+            l.destinationPath ?? "removed"
+          }${l.scope ? ` (${l.scope}, ${l.writeMode ?? "copy"})` : ""}`,
+        )
+      : "";
+  let operation: string;
   switch (l.kind) {
     case "add":
-      return chalk.green(`  + ${l.text}`);
+      operation = chalk.green(`  + ${l.text}`);
+      break;
     case "remove":
-      return chalk.red(`  - ${l.text}`);
+      operation = chalk.red(`  - ${l.text}`);
+      break;
     case "change":
-      return chalk.yellow(`  ~ ${l.text}`);
+      operation = chalk.yellow(`  ~ ${l.text}`);
+      break;
     case "warn":
-      return chalk.yellow(`  ⚠ ${l.text}`);
+      operation = chalk.yellow(`  ⚠ ${l.text}`);
+      break;
     case "info":
-      return chalk.cyan(`  ${l.text}`);
+      operation = chalk.cyan(`  ${l.text}`);
+      break;
     default:
-      return chalk.dim(`    ${l.text}`);
+      operation = chalk.dim(`    ${l.text}`);
   }
+  return placement ? `${operation}\n${placement}` : operation;
 }
 
 /** Render previews to a terminal string. `applied` flips the in-sync wording. */

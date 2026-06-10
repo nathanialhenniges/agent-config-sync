@@ -106,7 +106,7 @@ describe("Manifest Manager", () => {
     it("should create empty manifest with current timestamp", () => {
       const manifest = createEmptyManifest();
 
-      expect(manifest.version).toBe("1.0.0");
+      expect(manifest.version).toBe("2.0.0");
       expect(manifest.items).toEqual({});
       expect(manifest.last_synced).toBeTruthy();
     });
@@ -123,7 +123,7 @@ describe("Manifest Manager", () => {
     it("should create empty manifest if file doesn't exist", async () => {
       const manifest = await loadManifest(TEST_EMPTY);
 
-      expect(manifest.version).toBe("1.0.0");
+      expect(manifest.version).toBe("2.0.0");
       expect(manifest.items).toEqual({});
     });
 
@@ -204,6 +204,37 @@ describe("Manifest Manager", () => {
   });
 
   describe("updateAfterCreate", () => {
+    it("upgrades a v1 manifest and records owned skill placement", () => {
+      const manifest: Manifest = {
+        version: "1.0.0",
+        last_synced: "2026-01-24T10:30:00Z",
+        items: {},
+      };
+
+      updateAfterCreate(manifest, "skill", "new-skill", "hash123", "cursor", {
+        ownedByAcs: true,
+        tool: "cursor",
+        destinationRootId: "cursor:project:native",
+        destinationPath: join(TEST_PROJECT, ".cursor", "skills", "new-skill"),
+        scope: "project",
+        mode: "copy",
+        sourceRef: "claude-code:project:native:new-skill",
+      });
+
+      expect(manifest.version).toBe("2.0.0");
+      expect(
+        manifest.items["skill/new-skill"]?.targets.cursor?.placement,
+      ).toEqual({
+        ownedByAcs: true,
+        tool: "cursor",
+        destinationRootId: "cursor:project:native",
+        destinationPath: join(TEST_PROJECT, ".cursor", "skills", "new-skill"),
+        scope: "project",
+        mode: "copy",
+        sourceRef: "claude-code:project:native:new-skill",
+      });
+    });
+
     it("should add new skill to manifest", () => {
       const manifest = createEmptyManifest();
 

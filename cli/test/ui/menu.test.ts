@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   actionMenu,
+  buildActionOptions,
   defaultSelection,
   directionChoices,
   pickItems,
@@ -66,6 +67,14 @@ describe("menu helpers", () => {
     expect(typeof actionMenu).toBe("function");
     expect(typeof pickItems).toBe("function");
     expect(typeof pickWinner).toBe("function");
+  });
+
+  it("puts source and target in each directional action label", () => {
+    const options = buildActionOptions(["claude-code", "codex"]);
+
+    expect(options.map((option) => option.label)).toEqual(
+      expect.arrayContaining(["codex -> claude-code", "claude-code -> codex"]),
+    );
   });
 
   it("pickItems short-circuits to [] for an empty candidate list", async () => {

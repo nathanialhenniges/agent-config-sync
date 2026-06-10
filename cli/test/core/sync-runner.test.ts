@@ -13,8 +13,13 @@ import {
   instructionBaseKey,
   type SurfaceOutcome,
 } from "@src/core/extra-surfaces.js";
-import { saveManifest } from "@src/core/manifest-manager.js";
-import { applyDirectional, converge } from "@src/core/sync-runner.js";
+import { loadManifest, saveManifest } from "@src/core/manifest-manager.js";
+import {
+  applyDirectional,
+  applyPreparedDirectional,
+  converge,
+  prepareDirectional,
+} from "@src/core/sync-runner.js";
 import { hashInstruction } from "@src/utils/hash.js";
 
 // Mock the home dir into the mock-fs tree so loadManifest/saveManifest resolve
@@ -49,6 +54,7 @@ describe("sync-runner", () => {
   describe("applyDirectional", () => {
     it("creates skills + mcp into an empty codex target", async () => {
       mockFs({
+        [TEST_HOME]: {},
         [dir]: {
           ".claude": {
             skills: {
@@ -81,8 +87,17 @@ describe("sync-runner", () => {
       expect(result.updated).toBe(0);
       expect(result.deleted).toBe(0);
 
-      // Skills materialized as directories under .codex/skills/.
-      expect(await listSkills(".codex")).toEqual(["alpha", "beta"]);
+      // New Codex writes use the canonical shared .agents/skills root.
+      expect(await listSkills(".agents")).toEqual(["alpha", "beta"]);
+      expect(
+        (await loadManifest(dir)).items["skill/alpha"]?.targets.codex
+          ?.placement,
+      ).toMatchObject({
+        ownedByAcs: true,
+        destinationRootId: "codex:project:shared:0",
+        destinationPath: `${dir}/.agents/skills/alpha`,
+        scope: "project",
+      });
 
       // MCP servers written to codex's config.toml.
       const toml = await readFile(`${dir}/.codex/config.toml`, "utf-8");
@@ -121,6 +136,80 @@ describe("sync-runner", () => {
       const toml = await readFile(`${dir}/.codex/config.toml`, "utf-8");
       expect(toml).toContain("[mcp_servers.git]");
       expect(toml).not.toContain("[mcp_servers.fs]");
+    });
+
+    it("executes the exact source snapshot captured by the prepared plan", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          ".claude": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Prepared version") },
+            },
+          },
+          ".codex": {},
+        },
+      });
+
+      const prepared = await prepareDirectional({
+        source: "claude-code",
+        target: "codex",
+        projectDir: dir,
+        level: "project",
+        surfaces: ["skills"],
+      });
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          ".claude": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Changed after preview") },
+            },
+          },
+          ".codex": {},
+        },
+      });
+
+      await applyPreparedDirectional(prepared);
+
+      const written = await readFile(
+        `${dir}/.agents/skills/deploy/SKILL.md`,
+        "utf-8",
+      );
+      expect(written).toContain("Prepared version");
+      expect(written).not.toContain("Changed after preview");
+    });
+
+    it("refuses to duplicate a changed legacy Codex target implicitly", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          ".claude": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Current workflow") },
+            },
+          },
+          ".codex": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Legacy workflow") },
+            },
+          },
+        },
+      });
+
+      await expect(
+        applyDirectional({
+          source: "claude-code",
+          target: "codex",
+          projectDir: dir,
+          level: "project",
+          surfaces: ["skills"],
+        }),
+      ).rejects.toThrow(/legacy Codex skill.*deploy.*doctor --fix/i);
+
+      await expect(
+        readFile(`${dir}/.agents/skills/deploy/SKILL.md`, "utf-8"),
+      ).rejects.toThrow();
     });
   });
 
@@ -238,11 +327,12 @@ describe("sync-runner", () => {
               "from-claude": { "SKILL.md": skillFile("Claude-only skill") },
             },
           },
-          ".codex": {
+          ".agents": {
             skills: {
               "from-codex": { "SKILL.md": skillFile("Codex-only skill") },
             },
           },
+          ".codex": {},
         },
       });
 
@@ -261,7 +351,45 @@ describe("sync-runner", () => {
         "from-claude",
         "from-codex",
       ]);
-      expect(await listSkills(".codex")).toEqual(["from-claude", "from-codex"]);
+      expect(await listSkills(".agents")).toEqual([
+        "from-claude",
+        "from-codex",
+      ]);
+    });
+
+    it("refuses same-name skill conflicts before writing any tool", async () => {
+      mockFs({
+        [TEST_HOME]: {},
+        [dir]: {
+          ".claude": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Claude workflow") },
+            },
+          },
+          ".agents": {
+            skills: {
+              deploy: { "SKILL.md": skillFile("Codex workflow") },
+            },
+          },
+          ".codex": {},
+        },
+      });
+
+      await expect(
+        converge({
+          tools: ["claude-code", "codex"],
+          projectDir: dir,
+          level: "project",
+          surfaces: ["skills"],
+        }),
+      ).rejects.toThrow(/conflicting skill.*deploy.*claude-code.*codex/i);
+
+      expect(
+        await readFile(`${dir}/.claude/skills/deploy/SKILL.md`, "utf-8"),
+      ).toContain("Claude workflow");
+      expect(
+        await readFile(`${dir}/.agents/skills/deploy/SKILL.md`, "utf-8"),
+      ).toContain("Codex workflow");
     });
   });
 });

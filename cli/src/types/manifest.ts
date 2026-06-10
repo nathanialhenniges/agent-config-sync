@@ -4,12 +4,23 @@
  * Stored in ~/.acs/cache/<project-hash>/manifest.json
  */
 
-import type { ToolName } from "./config.js";
+import type { ConfigLevel, ToolName } from "./config.js";
 
 /**
  * Type of configuration item
  */
 export type ItemType = "skill" | "mcp" | "agent" | "command";
+
+/** Exact ACS-owned placement of a skill in a target tool. */
+export interface SkillPlacement {
+  ownedByAcs: true;
+  tool: ToolName;
+  destinationRootId: string;
+  destinationPath: string;
+  scope: ConfigLevel;
+  mode: "copy" | "symlink";
+  sourceRef?: string;
+}
 
 /**
  * Sync status for a specific target tool
@@ -23,6 +34,8 @@ export interface TargetStatus {
   last_synced: string;
   /** Error message if sync failed */
   error?: string;
+  /** Exact destination owned by ACS. Present for v2 skill records. */
+  placement?: SkillPlacement;
 }
 
 /**

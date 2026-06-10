@@ -7,6 +7,8 @@ import type { SyncMode, ToolName } from "@src/types/config.js";
 import type { Manifest, ItemType } from "@src/types/manifest.js";
 import type { Skill, MCPServer, Agent, Command } from "@src/types/models.js";
 import type { DiffResult, Operation, OperationType } from "@src/types/plan.js";
+import type { SkillCandidate } from "@src/types/skills.js";
+import { LegacySkillMigrationRequiredError } from "@src/utils/errors.js";
 
 /**
  * Input for diff calculation
@@ -188,6 +190,17 @@ export function calculateDiff(input: DiffInput): DiffResult {
         manifestItem?.targets[targetTool]?.hash ?? null,
         mode,
       );
+      if (itemType === "skill" && comparison.operation === "update") {
+        const targetCandidate = targetItem as
+          | (T & Partial<SkillCandidate>)
+          | undefined;
+        if (targetCandidate?.root?.kind === "legacy") {
+          throw new LegacySkillMigrationRequiredError(
+            sourceItem.name,
+            targetCandidate.origin?.entryPath ?? targetCandidate.root.path,
+          );
+        }
+      }
 
       const operation: Operation = {
         type: comparison.operation,
@@ -203,6 +216,13 @@ export function calculateDiff(input: DiffInput): DiffResult {
 
       if (targetItem?.hash) {
         operation.oldHash = targetItem.hash;
+      }
+      if (itemType === "skill") {
+        const sourceCandidate = sourceItem as T & Partial<SkillCandidate>;
+        if (sourceCandidate.ref) operation.sourceRef = sourceCandidate.ref;
+        if (sourceCandidate.origin?.entryPath) {
+          operation.sourcePath = sourceCandidate.origin.entryPath;
+        }
       }
 
       // Dispatch to appropriate array
@@ -236,6 +256,12 @@ export function calculateDiff(input: DiffInput): DiffResult {
     for (const targetItem of targetItems) {
       if (!sourceMap.has(targetItem.name)) {
         const manifestItem = manifest.items[`${itemType}/${targetItem.name}`];
+        if (
+          itemType === "skill" &&
+          manifestItem?.targets[targetTool]?.placement?.ownedByAcs !== true
+        ) {
+          continue;
+        }
 
         const comparison = compareHashes(
           null,
@@ -245,14 +271,24 @@ export function calculateDiff(input: DiffInput): DiffResult {
         );
 
         if (comparison.operation === "delete") {
-          toDelete.push({
+          const operation: Operation = {
             type: "delete",
             itemType,
             name: targetItem.name,
             description: comparison.reason,
             oldHash: targetItem.hash,
             reason: comparison.reason,
-          });
+          };
+          if (itemType === "skill") {
+            const targetCandidate = targetItem as T & Partial<SkillCandidate>;
+            if (targetCandidate.origin?.entryPath) {
+              operation.destinationPath = targetCandidate.origin.entryPath;
+            }
+            if (targetCandidate.root?.id) {
+              operation.destinationRootId = targetCandidate.root.id;
+            }
+          }
+          toDelete.push(operation);
         }
       }
     }
@@ -306,6 +342,12 @@ export function calculateDiff(input: DiffInput): DiffResult {
     if (!item.targets[targetTool]?.synced) {
       continue;
     }
+    if (
+      item.type === "skill" &&
+      item.targets[targetTool]?.placement?.ownedByAcs !== true
+    ) {
+      continue;
+    }
 
     // ⚠️ Check if target supports this item type (capability check)
     // Don't generate delete operations for unsupported types
@@ -347,14 +389,23 @@ export function calculateDiff(input: DiffInput): DiffResult {
     const comparison = compareHashes(null, null, item.hash, mode);
 
     if (comparison.operation === "delete") {
-      toDelete.push({
+      const operation: Operation = {
         type: "delete",
         itemType: item.type,
         name: item.name,
         description: comparison.reason,
         oldHash: item.hash,
         reason: comparison.reason,
-      });
+      };
+      const placement = item.targets[targetTool]?.placement;
+      if (item.type === "skill" && placement) {
+        operation.destinationRootId = placement.destinationRootId;
+        operation.destinationPath = placement.destinationPath;
+        operation.scope = placement.scope;
+        operation.writeMode = placement.mode;
+        if (placement.sourceRef) operation.sourceRef = placement.sourceRef;
+      }
+      toDelete.push(operation);
     }
   }
 

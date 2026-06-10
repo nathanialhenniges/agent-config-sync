@@ -34,13 +34,22 @@ describe("Full Sync Flow Integration", () => {
   let opencodeDir: string;
   let cacheDir: string;
   let originalCwd: string;
+  let originalHome: string | undefined;
+  let originalAcsHome: string | undefined;
+  let testHome: string;
 
   beforeEach(async () => {
     // Save original CWD
     originalCwd = process.cwd();
+    originalHome = process.env.HOME;
+    originalAcsHome = process.env.ACS_HOME;
 
     // Create temporary test directory
     testDir = await fs.mkdtemp(path.join(tmpdir(), "acs-test-"));
+    testHome = path.join(testDir, "home");
+    await fs.mkdir(testHome, { recursive: true });
+    process.env.HOME = testHome;
+    process.env.ACS_HOME = testHome;
     claudeDir = path.join(testDir, ".claude");
     cursorDir = path.join(testDir, ".cursor");
     opencodeDir = path.join(testDir, ".opencode");
@@ -63,19 +72,15 @@ describe("Full Sync Flow Integration", () => {
     await fs.mkdir(cacheDir, { recursive: true });
 
     // Create minimal user config to avoid language prompts
-    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
-    try {
-      await fs.writeFile(
-        userConfigPath,
-        JSON.stringify({
-          version: "1.0.0",
-          level: "user",
-          language: "en",
-        }),
-      );
-    } catch {
-      // Ignore if we can't write to home directory
-    }
+    const userConfigPath = path.join(testHome, ".acs.json");
+    await fs.writeFile(
+      userConfigPath,
+      JSON.stringify({
+        version: "1.0.0",
+        level: "user",
+        language: "en",
+      }),
+    );
 
     // Change to test directory
     process.chdir(testDir);
@@ -84,6 +89,10 @@ describe("Full Sync Flow Integration", () => {
   afterEach(async () => {
     // Restore original CWD
     process.chdir(originalCwd);
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+    if (originalAcsHome === undefined) delete process.env.ACS_HOME;
+    else process.env.ACS_HOME = originalAcsHome;
 
     // Cleanup test directory
     await fs.rm(testDir, { recursive: true, force: true });
@@ -93,14 +102,6 @@ describe("Full Sync Flow Integration", () => {
       await fs.rm(cacheDir, { recursive: true, force: true });
     } catch {
       // Ignore errors if cache dir doesn't exist
-    }
-
-    // Cleanup user config file
-    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
-    try {
-      await fs.unlink(userConfigPath);
-    } catch {
-      // Ignore if file doesn't exist
     }
   });
 
@@ -548,7 +549,7 @@ Content 2`,
         manifestPath,
         JSON.stringify(
           {
-            version: "1.0.0",
+            version: "2.0.0",
             last_sync: timestamp,
             items: {
               "skill/skill1": {
@@ -561,6 +562,14 @@ Content 2`,
                     synced: true,
                     hash: "abc123",
                     last_synced: timestamp,
+                    placement: {
+                      ownedByAcs: true,
+                      tool: "cursor",
+                      destinationRootId: "cursor:project:native",
+                      destinationPath: path.join(cursorDir, "skills", "skill1"),
+                      scope: "project",
+                      mode: "copy",
+                    },
                   },
                 },
               },
@@ -574,6 +583,14 @@ Content 2`,
                     synced: true,
                     hash: "def456",
                     last_synced: timestamp,
+                    placement: {
+                      ownedByAcs: true,
+                      tool: "cursor",
+                      destinationRootId: "cursor:project:native",
+                      destinationPath: path.join(cursorDir, "skills", "skill2"),
+                      scope: "project",
+                      mode: "copy",
+                    },
                   },
                 },
               },

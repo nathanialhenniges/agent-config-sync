@@ -58,6 +58,7 @@ acs init   [--user]       # create .acs.json (interactive)
 acs sync   [--user] [--dry-run] [--prune] [--yes]
 acs plan   [--user]       # show the sync plan without executing
 acs status [--user]       # show sync status
+acs doctor [--user] [--fix] # diagnose roots, conflicts, drift; explicit repairs
 acs list   [skills|mcp] [--user]
 acs clean  [name] [--user] [--from-source]
 acs import <path> [--user]
@@ -76,11 +77,14 @@ acs import <path> [--user]
 acs sync
 ```
 
-**Prune mode:** strict mirror — also **deletes** target items not present in the source.
+**Prune mode:** strict mirror — also **deletes ACS-owned target items** not present in the source.
 
 ```bash
 acs sync --prune
 ```
+
+Skill deletion requires a manifest v2 placement marked as ACS-owned. Existing v1 name-only
+manifest entries and arbitrary target directories are never treated as deletion authority.
 
 ---
 
@@ -107,7 +111,7 @@ Maps Claude's `permissions` (`allow`/`deny`/`ask`) ↔ Codex's `approval_policy`
 **Directory structure:**
 | Surface | Claude Code | Cursor | OpenCode | Codex |
 |:--|:--|:--|:--|:--|
-| Skills | `.claude/skills/` | `.cursor/skills/` | `.opencode/skills/` | `.codex/skills/` |
+| Skills (write root) | `.claude/skills/` | `.cursor/skills/` | `.opencode/skills/` | `.agents/skills/` |
 | Agents | `.claude/agents/` | — | `.opencode/agents/` | — |
 | Commands | `.claude/commands/` | `.cursor/commands/` | `.opencode/commands/` | — |
 | MCP | `.mcp.json` / `~/.claude.json` | `mcp.json` | `opencode.json(c)` | `config.toml` |
@@ -134,6 +138,49 @@ file only for now; its CLI MCP (`~/.copilot/mcp-config.json`) is planned.
 
 `agent-config-sync` converts between all of these automatically and never expands environment
 variables (it preserves the reference syntax).
+
+### Skill roots, scope, and precedence
+
+Skills are discovered as an inventory of placements rather than from one directory. Each
+placement records its tool, scope, root kind, canonical path, symlink status, mutability, and
+content hash.
+
+**Claude Code**
+
+- User: `~/.claude/skills`
+- Project: `.claude/skills` from the current directory through the repository root
+- Inherited user skills are visible at project scope but are not copied into the project
+- Enabled local plugin skill roots are inventory-only and namespaced as `plugin:skill`
+- Disabled plugins are not scanned
+
+Claude enterprise skills can be delivered through managed configuration with higher precedence.
+Claude does not document a portable local directory for those server-managed skill bodies, so ACS
+reports locally detectable roots only and does not claim to synchronize account-managed content.
+
+**Codex**
+
+- Canonical user/project root: `.agents/skills`
+- Project roots are discovered from the current directory through the repository root
+- Legacy compatibility root: `.codex/skills` (readable source, never a default destination)
+- Bundled system root: `.codex/skills/.system` (read-only inventory)
+- Administrator root: `/etc/codex/skills` when present (read-only inventory)
+- `[[skills.config]]` entries with `enabled = false` remain visible as disabled inventory
+
+At user scope, counts distinguish available inventory from managed inventory. At project scope,
+the headline count contains project-managed skills only; inherited user inventory is shown
+separately.
+
+Child skill-directory symlinks and symlinked roots are supported. Broken links, cycles, support
+files escaping the skill directory, aliases, equivalent copies, shadowed candidates, and
+same-name content conflicts are surfaced by `acs doctor`.
+
+New Codex writes always target `.agents/skills`. A changed skill found only in legacy
+`.codex/skills` is not duplicated implicitly: run `acs doctor --fix` to migrate that placement
+explicitly before synchronization. Conflicting canonical and legacy copies are left untouched for
+manual resolution.
+
+Every planned skill operation carries the selected source reference and exact destination root and
+path. The interactive confirmation preview and executor consume the same prepared plan.
 
 Before writing, every MCP server is validated against its declared transport — `stdio` requires a
 `command`, `http`/`sse`/`oauth` require a `url` — and any malformed server is **skipped with a

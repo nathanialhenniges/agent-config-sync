@@ -4,8 +4,9 @@
  * This adapter is read-only (source tool)
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   bridgeInstructions,
   readInstructionContent,
@@ -20,6 +21,7 @@ import {
   type NormalizedSettings,
 } from "@src/core/settings-mapper.js";
 import type { MCPServer } from "@src/types/models.js";
+import type { SkillRoot } from "@src/types/skills.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { hashMCPServer } from "@src/utils/hash.js";
 import {
@@ -32,6 +34,14 @@ import { BaseAdapter } from "./base.js";
 
 function dedupe(items: string[]): string[] {
   return Array.from(new Set(items));
+}
+
+function readJsonObject(path: string): Record<string, unknown> {
+  try {
+    return JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -62,6 +72,137 @@ export class ClaudeCodeAdapter extends BaseAdapter {
    */
   override getConfigDir(): string {
     return ".claude";
+  }
+
+  override getSkillRoots(): SkillRoot[] {
+    const homeDir = this.config.homeDir ?? process.env.HOME ?? homedir();
+    const roots: SkillRoot[] = [];
+
+    if (this.config.level === "user") {
+      roots.push({
+        id: "claude-code:user:native",
+        tool: "claude-code",
+        path: join(this.config.baseDir, ".claude", "skills"),
+        scope: "user",
+        kind: "native",
+        access: "read-write",
+        syncPolicy: "source-and-destination",
+        priority: 700,
+      });
+    } else {
+      const baseDir = resolve(this.config.baseDir);
+      let repositoryRoot: string | null = null;
+      let cursor = baseDir;
+      while (true) {
+        if (existsSync(join(cursor, ".git"))) {
+          repositoryRoot = cursor;
+          break;
+        }
+        const parent = dirname(cursor);
+        if (parent === cursor) break;
+        cursor = parent;
+      }
+
+      const projectDirectories = [baseDir];
+      if (repositoryRoot) {
+        cursor = baseDir;
+        while (cursor !== repositoryRoot) {
+          cursor = dirname(cursor);
+          projectDirectories.push(cursor);
+        }
+      }
+
+      roots.push(
+        ...projectDirectories.map(
+          (directory, index): SkillRoot => ({
+            id: `claude-code:project:native:${index}`,
+            tool: "claude-code",
+            path: join(directory, ".claude", "skills"),
+            scope: "project",
+            kind: "native",
+            access: "read-write",
+            syncPolicy: "source-and-destination",
+            priority: 500 - index,
+          }),
+        ),
+      );
+      roots.push({
+        id: "claude-code:user:native",
+        tool: "claude-code",
+        path: join(homeDir, ".claude", "skills"),
+        scope: "user",
+        kind: "native",
+        access: "read-only",
+        syncPolicy: "inventory-only",
+        priority: 700,
+      });
+    }
+
+    const settingsPaths = [
+      join(homeDir, ".claude", "settings.json"),
+      ...(this.config.level === "project"
+        ? [
+            join(this.config.baseDir, ".claude", "settings.json"),
+            join(this.config.baseDir, ".claude", "settings.local.json"),
+          ]
+        : []),
+    ];
+    const enabledPlugins: Record<string, boolean> = {};
+    for (const path of settingsPaths) {
+      const settings = readJsonObject(path);
+      const configured = settings.enabledPlugins;
+      if (
+        configured &&
+        typeof configured === "object" &&
+        !Array.isArray(configured)
+      ) {
+        for (const [name, enabled] of Object.entries(configured)) {
+          if (typeof enabled === "boolean") enabledPlugins[name] = enabled;
+        }
+      }
+    }
+
+    const marketplaces = readJsonObject(
+      join(homeDir, ".claude", "plugins", "known_marketplaces.json"),
+    );
+    for (const [qualifiedName, enabled] of Object.entries(enabledPlugins)) {
+      if (!enabled) continue;
+      const separator = qualifiedName.lastIndexOf("@");
+      if (separator <= 0) continue;
+      const pluginName = qualifiedName.slice(0, separator);
+      const marketplaceName = qualifiedName.slice(separator + 1);
+      const marketplace = marketplaces[marketplaceName];
+      if (
+        !marketplace ||
+        typeof marketplace !== "object" ||
+        Array.isArray(marketplace)
+      ) {
+        continue;
+      }
+      const installLocation = (marketplace as Record<string, unknown>)
+        .installLocation;
+      if (typeof installLocation !== "string") continue;
+
+      const pluginLocations = [
+        join(installLocation, "plugins", pluginName, "skills"),
+        join(installLocation, "external_plugins", pluginName, "skills"),
+      ];
+      const pluginLocation = pluginLocations.find((path) => existsSync(path));
+      if (!pluginLocation) continue;
+      roots.push({
+        id: `claude-code:plugin:${qualifiedName}`,
+        tool: "claude-code",
+        path: pluginLocation,
+        scope: "plugin",
+        kind: "plugin",
+        access: "read-only",
+        syncPolicy: "inventory-only",
+        priority: 600,
+        namePrefix: `${pluginName}:`,
+      });
+    }
+
+    return roots;
   }
 
   /**

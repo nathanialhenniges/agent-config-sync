@@ -156,7 +156,77 @@ export async function runDiagnostics(
       checks: checkCapabilities(targets, sync, projectDir, level),
     });
 
-    // 3. Drift vs source
+    // 3. Skill inventory and discovery diagnostics.
+    if (sync.skills) {
+      const skillChecks: Check[] = [
+        {
+          level: "ok",
+          message: `scope: ${level} (${projectDir})`,
+        },
+      ];
+      for (const tool of [...new Set([source, ...targets])]) {
+        const adapter = getAdapter({
+          tool,
+          baseDir: projectDir,
+          level,
+          ...(process.env.HOME ? { homeDir: process.env.HOME } : {}),
+        });
+        if (!adapter.discoverSkills) continue;
+        const inventory = await adapter.discoverSkills();
+        for (const root of inventory.roots) {
+          skillChecks.push({
+            level: root.deprecated ? "warn" : "ok",
+            message: `${root.id}: ${root.kind}, ${root.scope}, ${root.access} at ${root.path}`,
+          });
+        }
+        const legacyCount = inventory.candidates.filter(
+          (candidate) => candidate.root.kind === "legacy",
+        ).length;
+        const readOnlyCount = inventory.candidates.filter(
+          (candidate) => candidate.root.access === "read-only",
+        ).length;
+        const disabledCount = inventory.candidates.filter(
+          (candidate) => !candidate.enabled,
+        ).length;
+        skillChecks.push({
+          level: legacyCount > 0 || disabledCount > 0 ? "warn" : "ok",
+          message: `${tool}: ${inventory.candidates.length} available, ${inventory.managedCandidates.length} managed, ${readOnlyCount} read-only, ${legacyCount} legacy, ${disabledCount} disabled`,
+        });
+        for (const diagnostic of inventory.diagnostics) {
+          skillChecks.push({
+            level: diagnostic.level === "error" ? "error" : "warn",
+            message: `${tool}: ${diagnostic.message}`,
+          });
+        }
+        for (const alias of inventory.aliases) {
+          skillChecks.push({
+            level: "ok",
+            message: `${tool}: alias ${alias.name}: ${alias.candidateRefs.join(", ")}`,
+          });
+        }
+        for (const equivalent of inventory.equivalents) {
+          skillChecks.push({
+            level: "warn",
+            message: `${tool}: equivalent copies ${equivalent.name}: ${equivalent.candidateRefs.join(", ")}`,
+          });
+        }
+        for (const conflict of inventory.conflicts) {
+          skillChecks.push({
+            level: "error",
+            message: `${tool}: conflict for ${conflict.name}: ${conflict.candidateRefs.join(", ")}`,
+          });
+        }
+        for (const shadow of inventory.shadowed) {
+          skillChecks.push({
+            level: "warn",
+            message: `${tool}: ${shadow.name} uses ${shadow.effectiveRef}; shadowed ${shadow.candidateRefs.join(", ")}`,
+          });
+        }
+      }
+      sections.push({ title: "Skill inventory", checks: skillChecks });
+    }
+
+    // 4. Drift vs source
     const driftChecks: Check[] = [];
     try {
       const manifest = await loadManifest(projectDir);
@@ -193,7 +263,7 @@ export async function runDiagnostics(
     }
     sections.push({ title: "Drift (vs source)", checks: driftChecks });
 
-    // 4. Skill symlinks: broken links (errors) + health warnings.
+    // 5. Skill symlinks: broken links (errors) + health warnings.
     const linkChecks: Check[] = [];
     const sourceSkillsDir = join(
       projectDir,
@@ -249,6 +319,8 @@ export interface FixReport {
   itemsWritten: number;
   /** Tools whose broken skill symlink was repaired (re-pointed to source). */
   repairedSymlinks: ToolName[];
+  /** Legacy Codex placements moved to the canonical .agents/skills root. */
+  migratedLegacySkills: string[];
   /** Human-readable lines describing each repair performed. */
   details: string[];
 }
@@ -269,6 +341,7 @@ export async function runDoctorFix(
     syncedTargets: [],
     itemsWritten: 0,
     repairedSymlinks: [],
+    migratedLegacySkills: [],
     details: [],
   };
 
@@ -281,7 +354,64 @@ export async function runDoctorFix(
   const targets = config.target_tools;
   const sync = config.sync_config;
 
-  // 1. Reconcile drift via the real sync path (safe mode: no destructive prune).
+  // 1. Legacy Codex migration is explicit because it removes legacy placements.
+  if (sync.skills) {
+    for (const tool of [...new Set([source, ...targets])]) {
+      if (tool !== "codex") continue;
+      const adapter = getAdapter({
+        tool,
+        baseDir: projectDir,
+        level,
+        ...(process.env.HOME ? { homeDir: process.env.HOME } : {}),
+      });
+      const inventory = await adapter.discoverSkills?.();
+      const destinationRoot = adapter
+        .getSkillRoots?.()
+        .find(
+          (root) =>
+            root.access === "read-write" &&
+            (root.syncPolicy === "destination" ||
+              root.syncPolicy === "source-and-destination"),
+        );
+      if (!inventory || !destinationRoot) continue;
+
+      for (const legacy of inventory.candidates.filter(
+        (candidate) =>
+          candidate.root.kind === "legacy" &&
+          candidate.root.access === "read-write" &&
+          candidate.root.scope === level,
+      )) {
+        const canonical = inventory.candidates.find(
+          (candidate) =>
+            candidate.name === legacy.name &&
+            candidate.root.id === destinationRoot.id,
+        );
+        if (canonical && canonical.hash !== legacy.hash) {
+          report.details.push(
+            `${tool}:${legacy.name}: migration skipped because canonical and legacy content conflict`,
+          );
+          continue;
+        }
+        if (!canonical) {
+          const result = await adapter.writeSkills([legacy]);
+          if (!result.success) {
+            report.details.push(
+              `${tool}:${legacy.name}: migration failed: ${result.error ?? "unknown error"}`,
+            );
+            continue;
+          }
+        }
+        await fileOps.remove(legacy.origin.entryPath);
+        const id = `${tool}:${legacy.name}`;
+        report.migratedLegacySkills.push(id);
+        report.details.push(
+          `${id}: migrated ${legacy.origin.entryPath} -> ${join(destinationRoot.path, legacy.name)}`,
+        );
+      }
+    }
+  }
+
+  // 2. Reconcile drift via the real sync path (safe mode: no destructive prune).
   const manifest = await loadManifest(projectDir);
   const sourceData = await readSourceConfig(source, projectDir, level);
   const plan = await calculateSyncDiff(
@@ -308,7 +438,7 @@ export async function runDoctorFix(
       const diff = plan.diffs[tool];
       if (!diff) continue;
 
-      await applyManifestUpdate(diff, sourceData, tool, projectDir);
+      await applyManifestUpdate(diff, sourceData, tool, projectDir, level);
 
       const written = result.created + result.updated + result.deleted;
       if (written > 0) {
@@ -321,7 +451,7 @@ export async function runDoctorFix(
     }
   }
 
-  // 2. Repair broken skill symlinks (re-point target → source skills dir).
+  // 3. Repair broken skill symlinks (re-point target → source skills dir).
   if (sync.skills) {
     const sourceSkillsDir = join(
       projectDir,
@@ -365,6 +495,7 @@ async function applyManifestUpdate(
   sourceData: SourceData,
   tool: ToolName,
   projectDir: string,
+  level: ConfigLevel,
 ): Promise<void> {
   const validMcpNames = new Set(
     partitionValidMCPServers(sourceData.mcpServers).valid.map((s) => s.name),
@@ -392,11 +523,13 @@ async function applyManifestUpdate(
       type: op.itemType,
       name: op.name,
       hash: hashFor(op.itemType, op.name),
+      ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
     })),
     updated: diff.toUpdate.filter(wasWritten).map((op) => ({
       type: op.itemType,
       name: op.name,
       hash: hashFor(op.itemType, op.name),
+      ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
     })),
     deleted: diff.toDelete.map((op) => ({
       type: op.itemType,
@@ -404,7 +537,7 @@ async function applyManifestUpdate(
     })),
   };
 
-  await updateManifestAfterSync(operations, tool, projectDir);
+  await updateManifestAfterSync(operations, tool, projectDir, level);
 }
 
 async function doctorCommand(options: {

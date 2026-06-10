@@ -4,8 +4,9 @@
  * This adapter supports both read and write operations
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { readFile, realpath } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import type { BridgeResult } from "@src/core/instruction-bridge.js";
 import {
   codexToNormalized,
@@ -14,7 +15,9 @@ import {
   type MappingReport,
   type NormalizedSettings,
 } from "@src/core/settings-mapper.js";
+import { discoverSkillInventory } from "@src/core/skill-discovery.js";
 import type { MCPServer, Agent, Command } from "@src/types/models.js";
+import type { SkillInventory, SkillRoot } from "@src/types/skills.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 import { NotSupportError } from "@src/utils/errors.js";
 import * as fileOps from "@src/utils/file-ops.js";
@@ -53,6 +56,180 @@ export class CodexAdapter extends BaseAdapter {
 
   override getConfigDir(): string {
     return ".codex";
+  }
+
+  override getSkillsDir(): string {
+    return join(".agents", "skills");
+  }
+
+  override getDetectionPaths(): string[] {
+    return [this.getConfigDir(), join(".agents", "skills")];
+  }
+
+  override getSkillRoots(): SkillRoot[] {
+    if (this.config.level === "user") {
+      return [
+        {
+          id: "codex:user:shared",
+          tool: "codex",
+          path: join(this.config.baseDir, ".agents", "skills"),
+          scope: "user",
+          kind: "shared",
+          access: "read-write",
+          syncPolicy: "source-and-destination",
+          priority: 300,
+        },
+        {
+          id: "codex:user:legacy",
+          tool: "codex",
+          path: join(this.config.baseDir, ".codex", "skills"),
+          scope: "user",
+          kind: "legacy",
+          access: "read-write",
+          syncPolicy: "source",
+          priority: 200,
+          deprecated: true,
+        },
+        {
+          id: "codex:system:bundled",
+          tool: "codex",
+          path: join(this.config.baseDir, ".codex", "skills", ".system"),
+          scope: "system",
+          kind: "system",
+          access: "read-only",
+          syncPolicy: "inventory-only",
+          priority: 1000,
+        },
+      ];
+    }
+
+    const baseDir = resolve(this.config.baseDir);
+    let repositoryRoot: string | null = null;
+    let cursor = baseDir;
+    while (true) {
+      if (existsSync(join(cursor, ".git"))) {
+        repositoryRoot = cursor;
+        break;
+      }
+      const parent = dirname(cursor);
+      if (parent === cursor) break;
+      cursor = parent;
+    }
+
+    const repositoryDirectories: string[] = [baseDir];
+    if (repositoryRoot) {
+      cursor = baseDir;
+      while (cursor !== repositoryRoot) {
+        cursor = dirname(cursor);
+        repositoryDirectories.push(cursor);
+      }
+    }
+
+    const sharedRoots = repositoryDirectories.map(
+      (directory, index): SkillRoot => ({
+        id: `codex:project:shared:${index}`,
+        tool: "codex",
+        path: join(directory, ".agents", "skills"),
+        scope: "project",
+        kind: "shared",
+        access: "read-write",
+        syncPolicy: "source-and-destination",
+        priority: 500 - index,
+      }),
+    );
+    const homeDir = this.config.homeDir ?? process.env.HOME;
+    const inheritedRoots: SkillRoot[] = homeDir
+      ? [
+          {
+            id: "codex:user:shared",
+            tool: "codex",
+            path: join(homeDir, ".agents", "skills"),
+            scope: "user",
+            kind: "shared",
+            access: "read-only",
+            syncPolicy: "inventory-only",
+            priority: 300,
+          },
+          {
+            id: "codex:user:legacy",
+            tool: "codex",
+            path: join(homeDir, ".codex", "skills"),
+            scope: "user",
+            kind: "legacy",
+            access: "read-only",
+            syncPolicy: "inventory-only",
+            priority: 200,
+            deprecated: true,
+          },
+          {
+            id: "codex:system:bundled",
+            tool: "codex",
+            path: join(homeDir, ".codex", "skills", ".system"),
+            scope: "system",
+            kind: "system",
+            access: "read-only",
+            syncPolicy: "inventory-only",
+            priority: 100,
+          },
+        ]
+      : [];
+
+    return [
+      ...sharedRoots,
+      {
+        id: "codex:project:legacy",
+        tool: "codex",
+        path: join(this.config.baseDir, ".codex", "skills"),
+        scope: "project",
+        kind: "legacy",
+        access: "read-write",
+        syncPolicy: "source",
+        priority: 200,
+        deprecated: true,
+      },
+      ...inheritedRoots,
+      {
+        id: "codex:administrator",
+        tool: "codex",
+        path: "/etc/codex/skills",
+        scope: "administrator",
+        kind: "system",
+        access: "read-only",
+        syncPolicy: "inventory-only",
+        priority: 50,
+      },
+    ];
+  }
+
+  override async discoverSkills(): Promise<SkillInventory> {
+    const config = await fileOps.readTOML<{
+      skills?: { config?: Array<{ path?: string; enabled?: boolean }> };
+    }>(join(this.config.baseDir, ".codex", "config.toml"));
+    const disabledPaths = (
+      Array.isArray(config?.skills?.config) ? config.skills.config : []
+    ).filter(
+      (entry): entry is { path: string; enabled?: boolean } =>
+        typeof entry.path === "string" && entry.enabled === false,
+    );
+    const disabledSkillFiles: string[] = [];
+    for (const entry of disabledPaths) {
+      const expanded =
+        entry.path === "~" || entry.path.startsWith("~/")
+          ? join(
+              this.config.homeDir ?? process.env.HOME ?? "",
+              entry.path.slice(2),
+            )
+          : entry.path;
+      try {
+        disabledSkillFiles.push(await realpath(expanded));
+      } catch {
+        disabledSkillFiles.push(resolve(expanded));
+      }
+    }
+
+    return discoverSkillInventory(this.getSkillRoots(), {
+      disabledSkillFiles,
+    });
   }
 
   /**

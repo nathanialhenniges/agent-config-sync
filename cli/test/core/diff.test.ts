@@ -158,7 +158,7 @@ describe("Diff Calculator", () => {
     ];
 
     const manifest: Manifest = {
-      version: "1.0.0",
+      version: "2.0.0",
       last_synced: "2026-01-24T10:00:00Z",
       items: {
         "skill/skill1": {
@@ -171,6 +171,14 @@ describe("Diff Calculator", () => {
               synced: true,
               hash: "hash-placeholder",
               last_synced: "2026-01-24T10:00:00Z",
+              placement: {
+                ownedByAcs: true,
+                tool: "cursor",
+                destinationRootId: "cursor:project:native",
+                destinationPath: "/project/.cursor/skills/skill1",
+                scope: "project",
+                mode: "copy",
+              },
             },
           },
         },
@@ -184,6 +192,14 @@ describe("Diff Calculator", () => {
               synced: true,
               hash: "hash-placeholder",
               last_synced: "2026-01-24T10:00:00Z",
+              placement: {
+                ownedByAcs: true,
+                tool: "cursor",
+                destinationRootId: "cursor:project:native",
+                destinationPath: "/project/.cursor/skills/skill2",
+                scope: "project",
+                mode: "copy",
+              },
             },
           },
         },
@@ -197,6 +213,14 @@ describe("Diff Calculator", () => {
               synced: true,
               hash: "hash-placeholder",
               last_synced: "2026-01-24T10:00:00Z",
+              placement: {
+                ownedByAcs: true,
+                tool: "cursor",
+                destinationRootId: "cursor:project:native",
+                destinationPath: "/project/.cursor/skills/skill3",
+                scope: "project",
+                mode: "copy",
+              },
             },
           },
         },
@@ -366,6 +390,72 @@ describe("Diff Calculator", () => {
     });
 
     describe("prune mode", () => {
+      it("does not delete an unmanaged target-only skill", () => {
+        const input: DiffInput = {
+          sourceSkills: [],
+          targetSkills: [
+            { name: "local-skill", content: "local", hash: "local-hash" },
+          ],
+          sourceMCPServers: [],
+          targetMCPServers: [],
+          sourceAgents: [],
+          targetAgents: [],
+          sourceCommands: [],
+          targetCommands: [],
+          manifest: {
+            version: "2.0.0",
+            last_synced: "",
+            items: {},
+          },
+          mode: "prune",
+          targetTool: "cursor",
+          targetCapabilities: DEFAULT_CAPABILITIES,
+        };
+
+        const result = calculateDiff(input);
+
+        expect(result.toDelete).toEqual([]);
+      });
+
+      it("does not treat a v1 name-only sync record as skill ownership", () => {
+        const input: DiffInput = {
+          sourceSkills: [],
+          targetSkills: [
+            { name: "legacy-owned", content: "local", hash: "local-hash" },
+          ],
+          sourceMCPServers: [],
+          targetMCPServers: [],
+          sourceAgents: [],
+          targetAgents: [],
+          sourceCommands: [],
+          targetCommands: [],
+          manifest: {
+            version: "1.0.0",
+            last_synced: "",
+            items: {
+              "skill/legacy-owned": {
+                type: "skill",
+                name: "legacy-owned",
+                hash: "local-hash",
+                last_synced: "",
+                targets: {
+                  cursor: {
+                    synced: true,
+                    hash: "local-hash",
+                    last_synced: "",
+                  },
+                },
+              },
+            },
+          },
+          mode: "prune",
+          targetTool: "cursor",
+          targetCapabilities: DEFAULT_CAPABILITIES,
+        };
+
+        expect(calculateDiff(input).toDelete).toEqual([]);
+      });
+
       it("should identify DELETE operations for removed skills", () => {
         const input: DiffInput = {
           sourceSkills,
@@ -715,6 +805,14 @@ describe("Diff Calculator", () => {
                 synced: true,
                 hash: "skill-hash",
                 last_synced: "2026-01-24T10:00:00Z",
+                placement: {
+                  ownedByAcs: true,
+                  tool: "cursor",
+                  destinationRootId: "cursor:project:native",
+                  destinationPath: "/project/.cursor/skills/test-skill",
+                  scope: "project",
+                  mode: "copy",
+                },
               },
             },
           },

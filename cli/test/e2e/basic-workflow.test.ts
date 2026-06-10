@@ -309,41 +309,42 @@ description: ${commandName} command
 describe("Basic E2E Workflows", () => {
   let testDir: string;
   let originalCwd: string;
+  let originalHome: string | undefined;
+  let originalAcsHome: string | undefined;
+  let testHome: string;
   let fixture: E2ETestFixture;
 
   beforeEach(async () => {
     originalCwd = process.cwd();
+    originalHome = process.env.HOME;
+    originalAcsHome = process.env.ACS_HOME;
     testDir = await E2ETestHelper.createTempProject();
+    testHome = path.join(testDir, "home");
+    await fs.mkdir(testHome, { recursive: true });
+    process.env.HOME = testHome;
+    process.env.ACS_HOME = testHome;
     fixture = new E2ETestFixture(testDir);
     process.chdir(testDir);
 
     // Create minimal user config to avoid language prompts
-    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
-    try {
-      await fs.writeFile(
-        userConfigPath,
-        JSON.stringify({
-          version: "1.0.0",
-          level: "user",
-          language: "en",
-        }),
-      );
-    } catch {
-      // Ignore if we can't write to home directory
-    }
+    const userConfigPath = path.join(testHome, ".acs.json");
+    await fs.writeFile(
+      userConfigPath,
+      JSON.stringify({
+        version: "1.0.0",
+        level: "user",
+        language: "en",
+      }),
+    );
   });
 
   afterEach(async () => {
     process.chdir(originalCwd);
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+    if (originalAcsHome === undefined) delete process.env.ACS_HOME;
+    else process.env.ACS_HOME = originalAcsHome;
     await E2ETestHelper.cleanupTempProject(testDir);
-
-    // Cleanup user config file
-    const userConfigPath = path.join(process.env.HOME || "~", ".acs.json");
-    try {
-      await fs.unlink(userConfigPath);
-    } catch {
-      // Ignore if file doesn't exist
-    }
   });
 
   describe("Basic Sync", () => {

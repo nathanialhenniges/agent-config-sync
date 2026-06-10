@@ -1042,6 +1042,59 @@ Verified core-engine gaps vs `dallay/agentsync` (each confirmed against acs sour
 
 ---
 
+## Round 3: Skill Discovery and Reconciliation (2026-06-10)
+
+Implementation contract:
+[`docs/reviews/skill-discovery-gap-analysis.md`](docs/reviews/skill-discovery-gap-analysis.md)
+
+**① Test safety and discovery**
+
+- [x] Isolate filesystem tests from the real `HOME`, `CODEX_HOME`, and cwd
+- [x] Follow child skill-directory symlinks; diagnose broken links and cycles
+- [x] Preserve skill origin, canonical path, scope, root kind, and mutability
+- [x] Prevent support-file symlinks from escaping the skill directory silently
+
+**② Multi-root inventory**
+
+- [x] Discover Claude user, project, and enabled plugin roots; document the enterprise-managed limitation
+- [x] Discover Codex repository ancestor, user `.agents`, legacy `.codex`, administrator, and system roots
+- [x] Distinguish available inventory from managed/synchronizable placements
+- [x] Classify aliases, equivalent copies, shadowed candidates, disabled skills, and content conflicts
+
+**③ Scope-aware diff and UX**
+
+- [x] Resolve user, repository, and directory scope explicitly; do not label `$HOME` as project scope
+- [x] Compare skill names and hashes, not names alone
+- [x] Replace ambiguous `only in` output with directional missing/additional/conflict states
+- [x] Remove silent 24-item truncation through complete detail output
+- [x] Make source and target explicit in action labels
+- [x] Build overview, selection, preview, and execution from one reconciliation model/prepared plan
+
+**④ Placement-aware synchronization**
+
+- [x] Route user placements to user roots and repository placements to repository roots
+- [x] Write new Codex skills to canonical `.agents/skills` roots
+- [x] Keep system, administrator, plugin-managed, and legacy roots non-destination by default
+- [x] Block implicit same-name conflict resolution during convergence
+- [x] Apply item selection to the final preview and execution plan
+
+**⑤ Ownership and migration safety**
+
+- [x] Add placement ownership to the manifest with v1 read compatibility
+- [x] Require ACS ownership before automatic prune/delete
+- [x] Preserve legacy Codex installations until an explicit migration
+- [x] Retain atomic writes and second-run idempotence
+
+**⑥ Acceptance**
+
+- [x] User inventory fixture reports Claude 8 and Codex 29
+- [x] Managed user comparison reports Claude 8 and Codex 24
+- [x] `ccusage`-style project fixture reports Claude 3 and Codex 3 in sync
+- [x] Full test suite, typecheck, lint, and build pass
+- [x] Update `docs/ADVANCED.md` with current skill roots, scopes, and migration behavior
+
+---
+
 ## Notes
 
 - **Working Directory**: `cli/` folder (pnpm monorepo workspace)

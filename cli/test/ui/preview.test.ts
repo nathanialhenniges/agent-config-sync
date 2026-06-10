@@ -1,5 +1,6 @@
 import mockFs from "mock-fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { prepareDirectional } from "@src/core/sync-runner.js";
 import {
   buildPreview,
   renderDiff,
@@ -43,7 +44,77 @@ describe("buildPreview (claude-code -> codex)", () => {
     });
     const skills = find(await build(["skills"]), "skills");
     expect(skills.empty).toBe(false);
-    expect(skills.lines).toContainEqual({ kind: "add", text: "deploy" });
+    expect(skills.lines).toContainEqual(
+      expect.objectContaining({
+        kind: "add",
+        text: "deploy",
+        sourcePath: `${dir}/.claude/skills/deploy`,
+        destinationPath: `${dir}/.agents/skills/deploy`,
+      }),
+    );
+  });
+
+  it("collections: previews only the selected skills", async () => {
+    mockFs({
+      [dir]: {
+        ".claude": {
+          skills: {
+            deploy: { "SKILL.md": "body" },
+            release: { "SKILL.md": "body" },
+          },
+        },
+        ".codex": {},
+      },
+    });
+
+    const skills = find(
+      await buildPreview({
+        sourceTool: "claude-code",
+        targetTool: "codex",
+        projectDir: dir,
+        level: "project",
+        surfaces: ["skills"],
+        selection: { skills: ["deploy"] },
+      }),
+      "skills",
+    );
+
+    expect(skills.lines).toHaveLength(1);
+    expect(skills.lines[0]).toMatchObject({ kind: "add", text: "deploy" });
+  });
+
+  it("renders the exact prepared plan that execution will consume", async () => {
+    mockFs({
+      [dir]: {
+        ".claude": { skills: { deploy: { "SKILL.md": "body" } } },
+        ".codex": {},
+      },
+    });
+    const prepared = await prepareDirectional({
+      source: "claude-code",
+      target: "codex",
+      projectDir: dir,
+      level: "project",
+      surfaces: ["skills"],
+    });
+
+    const skills = find(
+      await buildPreview({
+        sourceTool: "claude-code",
+        targetTool: "codex",
+        projectDir: dir,
+        level: "project",
+        surfaces: ["skills"],
+        prepared,
+      }),
+      "skills",
+    );
+
+    expect(skills.lines[0]).toMatchObject({
+      text: "deploy",
+      sourceRef: "claude-code:project:native:0:deploy",
+      destinationRootId: "codex:project:shared:0",
+    });
   });
 
   it("instructions: shows the content that would be written", async () => {

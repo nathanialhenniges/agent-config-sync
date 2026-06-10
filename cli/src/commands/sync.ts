@@ -41,7 +41,11 @@ import type {
   AcsConfig,
   SurfaceFilter,
 } from "@src/types/config.js";
-import type { Manifest, ItemType } from "@src/types/manifest.js";
+import type {
+  Manifest,
+  ItemType,
+  SkillPlacement,
+} from "@src/types/manifest.js";
 import type {
   MCPServer,
   Skill,
@@ -54,6 +58,7 @@ import {
   PruneModeReadError,
   FileOperationError,
   ErrorSeverity,
+  SkillConflictError,
 } from "@src/utils/errors.js";
 import { t } from "@src/utils/i18n.js";
 import {
@@ -135,8 +140,18 @@ export type SyncResults = Partial<Record<ToolName, TargetSyncResult>>;
  * Operations performed during sync
  */
 export interface SyncOperations {
-  created: Array<{ type: ItemType; name: string; hash: string }>;
-  updated: Array<{ type: ItemType; name: string; hash: string }>;
+  created: Array<{
+    type: ItemType;
+    name: string;
+    hash: string;
+    sourceRef?: string;
+  }>;
+  updated: Array<{
+    type: ItemType;
+    name: string;
+    hash: string;
+    sourceRef?: string;
+  }>;
   deleted: Array<{ type: ItemType; name: string }>;
 }
 
@@ -158,7 +173,31 @@ export async function readSourceConfig(
     level,
   });
 
-  const skills = await adapter.readSkills();
+  let skills: Skill[];
+  if (adapter.discoverSkills) {
+    const inventory = await adapter.discoverSkills();
+    const byRef = new Map(
+      inventory.candidates.map((candidate) => [candidate.ref, candidate]),
+    );
+    for (const conflict of inventory.conflicts) {
+      const writable = conflict.candidateRefs
+        .map((ref) => byRef.get(ref))
+        .filter(
+          (candidate): candidate is NonNullable<typeof candidate> =>
+            candidate?.enabled === true && candidate.syncEligible,
+        );
+      if (new Set(writable.map((candidate) => candidate.hash)).size > 1) {
+        throw new SkillConflictError(
+          conflict.name,
+          writable.map((candidate) => candidate.ref),
+          "source",
+        );
+      }
+    }
+    skills = inventory.managedCandidates;
+  } else {
+    skills = await adapter.readSkills();
+  }
   const mcpServers = await adapter.readMCPServers();
   const agents = await adapter.readAgents();
   const commands = await adapter.readCommands();
@@ -448,6 +487,31 @@ export async function calculateSyncDiff(
     targetTools,
   });
 
+  for (const targetTool of targetTools) {
+    const adapter = getAdapter({
+      tool: targetTool,
+      baseDir: projectDir,
+      level,
+    });
+    const destinationRoot = adapter
+      .getSkillRoots?.()
+      .find(
+        (root) =>
+          root.access === "read-write" &&
+          (root.syncPolicy === "destination" ||
+            root.syncPolicy === "source-and-destination"),
+      );
+    const diff = plan.diffs[targetTool];
+    if (!diff || !destinationRoot) continue;
+    for (const operation of [...diff.toCreate, ...diff.toUpdate]) {
+      if (operation.itemType !== "skill") continue;
+      operation.destinationRootId = destinationRoot.id;
+      operation.destinationPath = join(destinationRoot.path, operation.name);
+      operation.scope = level;
+      operation.writeMode = "copy";
+    }
+  }
+
   return plan;
 }
 
@@ -536,12 +600,49 @@ export async function updateManifestAfterSync(
   operations: SyncOperations,
   targetTool: ToolName,
   projectDir: string,
+  level: ConfigLevel = "project",
+  skillMode: SkillPlacement["mode"] = "copy",
 ): Promise<void> {
   const manifest = await loadManifest(projectDir);
+  const targetAdapter = getAdapter({
+    tool: targetTool,
+    baseDir: projectDir,
+    level,
+    ...(process.env.HOME ? { homeDir: process.env.HOME } : {}),
+  });
+  const destinationRoot = targetAdapter
+    .getSkillRoots?.()
+    .find(
+      (root) =>
+        root.access === "read-write" &&
+        (root.syncPolicy === "destination" ||
+          root.syncPolicy === "source-and-destination"),
+    );
+  const placementFor = (
+    item: SyncOperations["created"][number],
+  ): SkillPlacement | undefined =>
+    item.type === "skill" && destinationRoot
+      ? {
+          ownedByAcs: true,
+          tool: targetTool,
+          destinationRootId: destinationRoot.id,
+          destinationPath: join(destinationRoot.path, item.name),
+          scope: level,
+          mode: skillMode,
+          ...(item.sourceRef ? { sourceRef: item.sourceRef } : {}),
+        }
+      : undefined;
 
   // Update for CREATE operations
   for (const item of operations.created) {
-    updateAfterCreate(manifest, item.type, item.name, item.hash, targetTool);
+    updateAfterCreate(
+      manifest,
+      item.type,
+      item.name,
+      item.hash,
+      targetTool,
+      placementFor(item),
+    );
   }
 
   // Update for UPDATE operations
@@ -552,9 +653,23 @@ export async function updateManifestAfterSync(
     // If item doesn't exist in manifest yet (first time syncing to this target),
     // treat it as CREATE instead of UPDATE
     if (!manifestItem || !manifestItem.targets[targetTool]) {
-      updateAfterCreate(manifest, item.type, item.name, item.hash, targetTool);
+      updateAfterCreate(
+        manifest,
+        item.type,
+        item.name,
+        item.hash,
+        targetTool,
+        placementFor(item),
+      );
     } else {
-      updateAfterUpdate(manifest, item.type, item.name, item.hash, targetTool);
+      updateAfterUpdate(
+        manifest,
+        item.type,
+        item.name,
+        item.hash,
+        targetTool,
+        placementFor(item),
+      );
     }
   }
 
@@ -917,11 +1032,13 @@ async function finalizeSyncResults(
         type: op.itemType,
         name: op.name,
         hash: sourceDataObj.getHash(op.itemType, op.name),
+        ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
       })),
       updated: diff.toUpdate.filter(wasWritten).map((op) => ({
         type: op.itemType,
         name: op.name,
         hash: sourceDataObj.getHash(op.itemType, op.name),
+        ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
       })),
       deleted: diff.toDelete.map((op) => ({
         type: op.itemType,
@@ -929,7 +1046,13 @@ async function finalizeSyncResults(
       })),
     };
 
-    await updateManifestAfterSync(operations, tool, projectDir);
+    await updateManifestAfterSync(
+      operations,
+      tool,
+      projectDir,
+      context.config.level,
+      context.config.use_symlinks_for_skills ? "symlink" : "copy",
+    );
   }
 
   // Display summary

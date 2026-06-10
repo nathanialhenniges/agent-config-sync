@@ -142,6 +142,38 @@ describe("Sync Command", () => {
       expect(result.skills[0]?.name).toBe("test-skill");
     });
 
+    it("rejects conflicting writable skill candidates from one source tool", async () => {
+      mockFs({
+        [TEST_HOME]: {
+          ".acs.json": JSON.stringify({
+            version: "1.0.0",
+            level: "user",
+          }),
+        },
+        [TEST_PROJECT]: {
+          ".git": {},
+          ".agents": {
+            skills: {
+              deploy: {
+                "SKILL.md": "# Shared deploy\n\nUse the shared workflow.",
+              },
+            },
+          },
+          ".codex": {
+            skills: {
+              deploy: {
+                "SKILL.md": "# Legacy deploy\n\nUse the legacy workflow.",
+              },
+            },
+          },
+        },
+      });
+
+      await expect(
+        readSourceConfig("codex", TEST_PROJECT, "project"),
+      ).rejects.toThrow(/conflicting writable skill candidates.*deploy/i);
+    });
+
     it("should calculate diff for targets", async () => {
       const sourceSkills = [
         { name: "test-skill", content: "test", hash: "hash123" },
@@ -342,7 +374,7 @@ describe("Sync Command", () => {
   describe("Prune Mode", () => {
     it("should include delete operations in prune mode", async () => {
       const manifest = {
-        version: "1.0.0",
+        version: "2.0.0",
         last_synced: "",
         items: {
           "skill/old-skill": {
@@ -355,6 +387,14 @@ describe("Sync Command", () => {
                 synced: true,
                 hash: "old-hash",
                 last_synced: "",
+                placement: {
+                  ownedByAcs: true as const,
+                  tool: "cursor" as const,
+                  destinationRootId: "cursor:project:native",
+                  destinationPath: "/project/.cursor/skills/old-skill",
+                  scope: "project" as const,
+                  mode: "copy" as const,
+                },
               },
             },
           },
@@ -404,6 +444,17 @@ describe("Sync Command", () => {
       const manifest = JSON.parse(content);
 
       expect(manifest.items["skill/test-skill"]).toBeDefined();
+      expect(manifest.version).toBe("2.0.0");
+      expect(
+        manifest.items["skill/test-skill"].targets.cursor.placement,
+      ).toMatchObject({
+        ownedByAcs: true,
+        tool: "cursor",
+        destinationRootId: "cursor:project:native",
+        scope: "project",
+        mode: "copy",
+        destinationPath: join(TEST_PROJECT, ".cursor", "skills", "test-skill"),
+      });
     });
   });
 

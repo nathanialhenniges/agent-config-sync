@@ -227,7 +227,7 @@ describe("renderOverview", () => {
     expect(text).toContain("Subagents");
   });
 
-  it("prints the itemized mismatches under an out-of-sync surface", async () => {
+  it("prints directional missing items under an out-of-sync surface", async () => {
     mockFs({
       [dir]: {
         ".claude": {
@@ -241,9 +241,43 @@ describe("renderOverview", () => {
     const o = await run(["claude-code", "codex"]);
     const text = renderOverview(o);
 
-    expect(text).toContain("only in claude-code");
-    expect(text).toContain("grill-me, tdd");
-    expect(text).toContain("only in codex");
+    expect(text).toContain("missing from claude-code");
     expect(text).toContain("linear, notion");
+    expect(text).toContain("missing from codex");
+    expect(text).toContain("grill-me, tdd");
+  });
+
+  it("labels a skill shared by two tools as missing from the third", async () => {
+    mockFs({
+      [dir]: {
+        ".claude": { skills: { shared: { "SKILL.md": "same" } } },
+        ".codex": { skills: { shared: { "SKILL.md": "same" } } },
+        ".cursor": { skills: {} },
+      },
+    });
+
+    const o = await run(["claude-code", "codex", "cursor"]);
+    const text = renderOverview(o);
+
+    expect(text).toContain("missing from cursor: shared");
+    expect(text).not.toContain("only in claude-code: shared");
+    expect(text).not.toContain("only in codex: shared");
+  });
+
+  it("reports same-named skills with different content", async () => {
+    mockFs({
+      [dir]: {
+        ".claude": { skills: { deploy: { "SKILL.md": "claude version" } } },
+        ".codex": { skills: { deploy: { "SKILL.md": "codex version" } } },
+      },
+    });
+
+    const o = await run(["claude-code", "codex"]);
+    const skills = surface(o, "skills");
+    const text = renderOverview(o);
+
+    expect(skills.inSync).toBe(false);
+    expect(skills.contentDiffers).toEqual(["deploy"]);
+    expect(text).toContain("content differs: deploy");
   });
 });

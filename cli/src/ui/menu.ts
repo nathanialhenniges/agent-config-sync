@@ -111,37 +111,40 @@ export async function confirmApply(): Promise<boolean> {
  * Top-level action menu: one "bring <target> up to date (from <source>)" option
  * per ordered pair, plus converge-everything and quit.
  */
-export async function actionMenu(tools: ToolName[]): Promise<Action> {
-  // clack's Option<Value> distributes over unions, so key the menu by string
-  // and map the chosen key back to an Action.
+export function buildActionOptions(
+  tools: ToolName[],
+): { value: string; label: string; hint?: string }[] {
   const options: { value: string; label: string; hint?: string }[] = [];
-  const byKey = new Map<string, Action>();
-  let i = 0;
   for (const target of tools) {
     for (const source of tools) {
       if (source === target) continue;
-      const key = `update:${i++}`;
-      byKey.set(key, { kind: "update", source, target });
       options.push({
-        value: key,
-        label: `Bring ${target} up to date`,
-        hint: `from ${source}`,
+        value: `update:${source}:${target}`,
+        label: `${source} -> ${target}`,
+        hint: `bring ${target} up to date from ${source}`,
       });
     }
   }
-  byKey.set("converge", { kind: "converge" });
   options.push({
     value: "converge",
     label: "Converge everything",
     hint: "bring all tools to the same level",
   });
-  byKey.set("quit", { kind: "quit" });
   options.push({ value: "quit", label: "Quit" });
+  return options;
+}
 
+export async function actionMenu(tools: ToolName[]): Promise<Action> {
+  const options = buildActionOptions(tools);
   const key = bail(
     await select<string>({ message: "What would you like to do?", options }),
   );
-  return byKey.get(key) ?? { kind: "quit" };
+  if (key === "converge") return { kind: "converge" };
+  if (key.startsWith("update:")) {
+    const [, source, target] = key.split(":") as [string, ToolName, ToolName];
+    return { kind: "update", source, target };
+  }
+  return { kind: "quit" };
 }
 
 /** Item-level multiselect for a single collection surface; all pre-checked. */

@@ -54,10 +54,11 @@ async function mcpServerNames(path: string): Promise<string[]> {
  */
 export async function discoverClaudeProjectServers(opts?: {
   exclude?: string;
+  homeDir?: string;
 }): Promise<ProjectServers[]> {
   const config = await fileOps.readJSON<{
     projects?: Record<string, { mcpServers?: Record<string, unknown> }>;
-  }>(join(homedir(), ".claude.json"));
+  }>(join(opts?.homeDir ?? homedir(), ".claude.json"));
   const projects = config?.projects ?? {};
 
   const out: ProjectServers[] = [];
@@ -84,9 +85,11 @@ export async function discoverClaudeProjectServers(opts?: {
  * (`claudeAiMcpEverConnected`) is an approximate "ever connected" list, not the
  * live set — surface it as such.
  */
-export async function discoverAccountConnectors(): Promise<AccountConnector[]> {
+export async function discoverAccountConnectors(
+  homeDir?: string,
+): Promise<AccountConnector[]> {
   const config = await fileOps.readJSON<{ claudeAiMcpEverConnected?: unknown }>(
-    join(homedir(), ".claude.json"),
+    join(homeDir ?? homedir(), ".claude.json"),
   );
   const raw = config?.claudeAiMcpEverConnected;
   const list = Array.isArray(raw)
@@ -105,9 +108,10 @@ export async function discoverAccountConnectors(): Promise<AccountConnector[]> {
 
 export async function discoverClaudeExtras(opts?: {
   exclude?: string;
+  homeDir?: string;
 }): Promise<ClaudeMcpExtras> {
   return {
     projectServers: await discoverClaudeProjectServers(opts),
-    accountConnectors: await discoverAccountConnectors(),
+    accountConnectors: await discoverAccountConnectors(opts?.homeDir),
   };
 }

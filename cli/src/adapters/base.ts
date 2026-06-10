@@ -7,18 +7,17 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import matter from "gray-matter";
 import { AdapterPathResolver } from "@src/adapters/path-resolver.js";
+import { discoverSkillInventory } from "@src/core/skill-discovery.js";
 import type { ConfigLevel, ToolName } from "@src/types/config.js";
 import type { Skill, MCPServer, Agent, Command } from "@src/types/models.js";
+import type { SkillInventory, SkillRoot } from "@src/types/skills.js";
 import { atomicWrite } from "@src/utils/atomic-write.js";
 import * as fileOps from "@src/utils/file-ops.js";
 import { isSymlink } from "@src/utils/file-ops.js";
 import { parseFrontmatter } from "@src/utils/frontmatter.js";
-import { hashAgent, hashCommand, hashSkill } from "@src/utils/hash.js";
+import { hashAgent, hashCommand } from "@src/utils/hash.js";
 import type { MCPWriteOptions } from "@src/utils/mcp-merge.js";
-import {
-  readSupportFiles,
-  writeSupportFiles,
-} from "@src/utils/support-files.js";
+import { writeSupportFiles } from "@src/utils/support-files.js";
 
 /**
  * Adapter configuration
@@ -30,6 +29,8 @@ export interface AdapterConfig {
   baseDir: string;
   /** Configuration level (project or user) */
   level: ConfigLevel;
+  /** User home used for inherited/global discovery in project context. */
+  homeDir?: string;
 }
 
 /**
@@ -151,6 +152,12 @@ export interface ToolAdapter {
    * @returns Array of skills with computed hashes
    */
   readSkills(): Promise<Skill[]>;
+
+  /** Discover skill placements with their roots and canonical origins. */
+  discoverSkills?(): Promise<SkillInventory>;
+
+  /** Roots inspected by skill discovery in the current adapter context. */
+  getSkillRoots?(): SkillRoot[];
 
   /**
    * Read all MCP servers from the tool's configuration
@@ -302,6 +309,21 @@ export abstract class BaseAdapter implements ToolAdapter {
     return this.pathResolver.skillsDir();
   }
 
+  getSkillRoots(): SkillRoot[] {
+    return [
+      {
+        id: `${this.toolName}:${this.config.level}:native`,
+        tool: this.config.tool,
+        path: this.resolvePath(this.getSkillsDir()),
+        scope: this.config.level,
+        kind: "native",
+        access: "read-write",
+        syncPolicy: "source-and-destination",
+        priority: 100,
+      },
+    ];
+  }
+
   getAgentsDir(): string {
     return this.pathResolver.agentsDir();
   }
@@ -345,11 +367,12 @@ export abstract class BaseAdapter implements ToolAdapter {
   }
 
   async readSkills(): Promise<Skill[]> {
-    return this.readDirectoryItems<Skill>(
-      this.getSkillsDir(),
-      "SKILL.md",
-      hashSkill,
-    );
+    const inventory = await this.discoverSkills();
+    return inventory.managedCandidates;
+  }
+
+  async discoverSkills(): Promise<SkillInventory> {
+    return discoverSkillInventory(this.getSkillRoots());
   }
 
   async writeSkills(skills: Skill[]): Promise<WriteResult> {
@@ -409,86 +432,6 @@ export abstract class BaseAdapter implements ToolAdapter {
 
   async deleteCommand(name: string): Promise<void> {
     await this.deleteFlatItem(this.getCommandsDir(), name);
-  }
-
-  /**
-   * Read directory-based items (Skills only)
-   * Type-safe: no conditional logic, explicit directory structure
-   */
-  private async readDirectoryBasedItems<T extends Skill>(
-    dirName: string,
-    fileName: string,
-    includeSupportFiles: boolean,
-    hashFn: (item: T) => string,
-  ): Promise<T[]> {
-    const itemsDir = this.resolvePath(dirName);
-
-    try {
-      const entries = await fileOps.readdir(itemsDir, { withFileTypes: true });
-      const items: T[] = [];
-
-      for (const entry of entries) {
-        // Only process directories; skip dot-dirs (e.g. Codex's .system).
-        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-
-        const itemName = entry.name;
-        const itemPath = join(itemsDir, entry.name, fileName);
-
-        try {
-          const content = await readFile(itemPath, "utf-8");
-          const parsed = parseFrontmatter(content);
-          if (parsed.degraded) {
-            console.warn(
-              `⚠️  Warning: ${dirName}/${entry.name} has malformed frontmatter — syncing it with best-effort metadata`,
-            );
-          }
-
-          // Build item with proper typing
-          const item: Skill = {
-            name: itemName,
-            content: parsed.content,
-            hash: "",
-          };
-
-          // Add optional fields
-          if (typeof parsed.data.description === "string") {
-            item.description = parsed.data.description;
-          }
-          if (Object.keys(parsed.data).length > 0) {
-            item.metadata = parsed.data;
-          }
-
-          // Add support files if requested
-          if (includeSupportFiles) {
-            const itemDir = join(itemsDir, entry.name);
-            const supportFiles = await readSupportFiles(itemDir, {
-              exclude: (relativePath) => relativePath === fileName,
-            });
-            if (Object.keys(supportFiles).length > 0) {
-              item.supportFiles = supportFiles;
-            }
-          }
-
-          item.hash = hashFn(item as T);
-          items.push(item as T);
-        } catch (error) {
-          console.warn(
-            `⚠️  Warning: Failed to read ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
-          );
-        }
-      }
-
-      return items;
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ) {
-        return [];
-      }
-      throw error;
-    }
   }
 
   /**
@@ -562,19 +505,6 @@ export abstract class BaseAdapter implements ToolAdapter {
       }
       throw error;
     }
-  }
-
-  protected async readDirectoryItems<T extends Skill>(
-    dirName: string,
-    fileName: string,
-    hashFn: (item: T) => string,
-  ): Promise<T[]> {
-    return this.readDirectoryBasedItems<T>(
-      dirName,
-      fileName,
-      true, // includeSupportFiles
-      hashFn,
-    );
   }
 
   protected async readFlatItems<T extends Agent | Command>(

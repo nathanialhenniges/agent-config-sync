@@ -12,9 +12,8 @@
  *   single-state surfaces (instructions/settings) are pushed from one winner.
  *
  * It performs NO prompting and NO console output, so it is safe to call from
- * tests, previews, or any UI shell. Manifest finalize is intentionally skipped:
- * the manifest is only an optimization, and `executeSyncPlan` already handles
- * backups/rollback.
+ * tests, previews, or any UI shell. Successful collection writes are finalized
+ * into the manifest so later prune operations have placement ownership.
  *
  * @since fork
  */
@@ -23,7 +22,9 @@ import {
   calculateSyncDiff,
   executeSyncPlan,
   readSourceConfig,
+  updateManifestAfterSync,
   type SourceData,
+  type SyncOperations,
 } from "@src/commands/sync.js";
 import {
   syncExtraSurfaces,
@@ -31,7 +32,11 @@ import {
 } from "@src/core/extra-surfaces.js";
 import { loadManifest } from "@src/core/manifest-manager.js";
 import type { ConfigLevel, SyncConfig, ToolName } from "@src/types/config.js";
+import type { Manifest } from "@src/types/manifest.js";
+import type { SyncPlan } from "@src/types/plan.js";
 import type { SurfaceKey } from "@src/ui/surface-status.js";
+import { SkillConflictError } from "@src/utils/errors.js";
+import { partitionValidMCPServers } from "@src/utils/mcp-schema.js";
 
 /**
  * Per-surface item-name allow-lists. Omitting a surface means "include all"
@@ -57,6 +62,15 @@ export interface DirectionalRun {
    * that diverged from the recorded BASE since the last sync. @since fork
    */
   force?: boolean;
+}
+
+/** Immutable collection plan and source snapshot used by preview and execute. */
+export interface PreparedDirectionalRun {
+  run: DirectionalRun;
+  syncConfig: SyncConfig;
+  sourceData: SourceData;
+  manifest: Manifest;
+  plan: SyncPlan;
 }
 
 /** Result of one directional run. */
@@ -132,9 +146,9 @@ function applySelection(
  * `calculateSyncDiff` (safe mode) -> `executeSyncPlan` for collections, then
  * `syncExtraSurfaces` for instructions/settings when those surfaces are chosen.
  */
-export async function applyDirectional(
+export async function prepareDirectional(
   run: DirectionalRun,
-): Promise<RunResult> {
+): Promise<PreparedDirectionalRun> {
   const syncConfig = toSyncConfig(run.surfaces);
 
   const rawSource = await readSourceConfig(
@@ -155,12 +169,73 @@ export async function applyDirectional(
     run.projectDir,
     run.level,
   );
+
+  return { run, syncConfig, sourceData, manifest, plan };
+}
+
+/** Execute a previously prepared plan without resolving source items again. */
+export async function applyPreparedDirectional(
+  prepared: PreparedDirectionalRun,
+): Promise<RunResult> {
+  const { run, syncConfig, sourceData, manifest, plan } = prepared;
   const results = await executeSyncPlan(
     plan,
     sourceData,
     run.projectDir,
     run.level,
   );
+  const targetResult = results[run.target];
+  const diff = plan.diffs[run.target];
+  if (targetResult?.success && diff) {
+    const validMcpNames = new Set(
+      partitionValidMCPServers(sourceData.mcpServers).valid.map(
+        (server) => server.name,
+      ),
+    );
+    const wasWritten = (itemType: string, name: string): boolean =>
+      itemType !== "mcp" || validMcpNames.has(name);
+    const hashFor = (itemType: string, name: string): string => {
+      const collections = {
+        skill: sourceData.skills,
+        mcp: sourceData.mcpServers,
+        agent: sourceData.agents,
+        command: sourceData.commands,
+      };
+      return (
+        collections[itemType as keyof typeof collections].find(
+          (item) => item.name === name,
+        )?.hash ?? ""
+      );
+    };
+    const operations: SyncOperations = {
+      created: diff.toCreate
+        .filter((op) => wasWritten(op.itemType, op.name))
+        .map((op) => ({
+          type: op.itemType,
+          name: op.name,
+          hash: hashFor(op.itemType, op.name),
+          ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
+        })),
+      updated: diff.toUpdate
+        .filter((op) => wasWritten(op.itemType, op.name))
+        .map((op) => ({
+          type: op.itemType,
+          name: op.name,
+          hash: hashFor(op.itemType, op.name),
+          ...(op.sourceRef ? { sourceRef: op.sourceRef } : {}),
+        })),
+      deleted: diff.toDelete.map((op) => ({
+        type: op.itemType,
+        name: op.name,
+      })),
+    };
+    await updateManifestAfterSync(
+      operations,
+      run.target,
+      run.projectDir,
+      run.level,
+    );
+  }
 
   const wantsExtras =
     run.surfaces.includes("instructions") || run.surfaces.includes("settings");
@@ -178,7 +253,6 @@ export async function applyDirectional(
       })
     : [];
 
-  const targetResult = results[run.target];
   return {
     source: run.source,
     target: run.target,
@@ -188,6 +262,12 @@ export async function applyDirectional(
     surfaceOutcomes,
     warnings: surfaceOutcomes.flatMap((o) => o.warnings),
   };
+}
+
+export async function applyDirectional(
+  run: DirectionalRun,
+): Promise<RunResult> {
+  return applyPreparedDirectional(await prepareDirectional(run));
 }
 
 /**
@@ -211,6 +291,30 @@ export async function converge(run: ConvergeRun): Promise<RunResult[]> {
 
   // Additive: union every collection across all ordered, distinct pairs.
   if (additive.length > 0) {
+    if (additive.includes("skills")) {
+      const definitions = new Map<
+        string,
+        Array<{ tool: ToolName; hash: string }>
+      >();
+      for (const tool of run.tools) {
+        const data = await readSourceConfig(tool, run.projectDir, run.level);
+        for (const skill of data.skills) {
+          const entries = definitions.get(skill.name) ?? [];
+          entries.push({ tool, hash: skill.hash });
+          definitions.set(skill.name, entries);
+        }
+      }
+      for (const [name, entries] of definitions) {
+        if (new Set(entries.map((entry) => entry.hash)).size > 1) {
+          throw new SkillConflictError(
+            name,
+            entries.map((entry) => entry.tool),
+            "convergence",
+          );
+        }
+      }
+    }
+
     for (const source of run.tools) {
       for (const target of run.tools) {
         if (source === target) continue;

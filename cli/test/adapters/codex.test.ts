@@ -63,7 +63,7 @@ Skill content here`,
       expect(skills).toEqual([]);
     });
 
-    it("should write skills to .codex/skills/", async () => {
+    it("should write skills to .agents/skills/", async () => {
       const skills: Skill[] = [
         {
           name: "new-skill",
@@ -84,30 +84,30 @@ Skill content here`,
 
       // Verify files were written
       const skillMd = await readFile(
-        `${baseDir}/.codex/skills/new-skill/SKILL.md`,
+        `${baseDir}/.agents/skills/new-skill/SKILL.md`,
         "utf-8",
       );
       expect(skillMd).toContain("Skill content");
       expect(skillMd).toContain("description: New skill");
 
       const supportFile = await readFile(
-        `${baseDir}/.codex/skills/new-skill/example.txt`,
+        `${baseDir}/.agents/skills/new-skill/example.txt`,
         "utf-8",
       );
       expect(supportFile).toBe("Example content");
 
       const helperFile = await readFile(
-        `${baseDir}/.codex/skills/new-skill/scripts/helper.sh`,
+        `${baseDir}/.agents/skills/new-skill/scripts/helper.sh`,
         "utf-8",
       );
       expect(helperFile).toBe("echo helper");
     });
 
-    it("should delete skill from .codex/skills/", async () => {
+    it("should delete skill from .agents/skills/", async () => {
       mockFs.restore();
       mockFs({
         [baseDir]: {
-          ".codex": {
+          ".agents": {
             skills: {
               "test-skill": {
                 "SKILL.md": "Content",
@@ -121,7 +121,7 @@ Skill content here`,
 
       // Verify deletion - should not throw
       await expect(
-        readFile(`${baseDir}/.codex/skills/test-skill/SKILL.md`, "utf-8"),
+        readFile(`${baseDir}/.agents/skills/test-skill/SKILL.md`, "utf-8"),
       ).rejects.toThrow();
     });
   });

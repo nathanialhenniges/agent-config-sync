@@ -15,10 +15,8 @@
 
 import type { ToolAdapter } from "@src/adapters/base.js";
 import { getAdapter } from "@src/adapters/registry.js";
-import { calculateDiff } from "@src/core/diff.js";
 import type { NormalizedSettings } from "@src/core/settings-mapper.js";
 import type { ConfigLevel, ToolName } from "@src/types/config.js";
-import type { ItemType, Manifest } from "@src/types/manifest.js";
 
 export type SurfaceKey =
   | "skills"
@@ -64,20 +62,6 @@ export const SURFACE_ORDER: SurfaceKey[] = [
   "agents",
 ];
 
-/** itemType (engine) -> surface key (UI). */
-const ITEM_TYPE_TO_SURFACE: Record<ItemType, SurfaceKey> = {
-  skill: "skills",
-  mcp: "mcp",
-  agent: "agents",
-  command: "commands",
-};
-
-const EMPTY_MANIFEST: Manifest = {
-  version: "1.0.0",
-  last_synced: "",
-  items: {},
-};
-
 // ── Runtime capability narrowing (methods live on concrete adapters) ─────────
 
 interface InstructionReader {
@@ -111,6 +95,20 @@ function collectionState(
   if (diffCount > 0) return "differs";
   if (sourceCount === 0 && targetCount === 0) return "empty";
   return "in-sync";
+}
+
+function collectionDifferenceCount(
+  source: { name: string; hash: string }[],
+  target: { name: string; hash: string }[],
+): number {
+  const sourceByName = new Map(source.map((item) => [item.name, item.hash]));
+  const targetByName = new Map(target.map((item) => [item.name, item.hash]));
+  const names = new Set([...sourceByName.keys(), ...targetByName.keys()]);
+  let count = 0;
+  for (const name of names) {
+    if (sourceByName.get(name) !== targetByName.get(name)) count += 1;
+  }
+  return count;
 }
 
 function sortedJSON(obj: Record<string, unknown> | undefined): string {
@@ -159,31 +157,11 @@ export async function computeSurfaceStatus(params: {
     cap.commands ? target.readCommands() : Promise.resolve([]),
   ]);
 
-  const diff = calculateDiff({
-    sourceSkills: srcSkills,
-    targetSkills: tgtSkills,
-    sourceMCPServers: srcMcp,
-    targetMCPServers: tgtMcp,
-    sourceAgents: srcAgents,
-    targetAgents: tgtAgents,
-    sourceCommands: srcCommands,
-    targetCommands: tgtCommands,
-    manifest: EMPTY_MANIFEST,
-    mode: "safe",
-    targetTool,
-    targetCapabilities: {
-      skills: cap.skills,
-      mcp: cap.mcp,
-      agents: cap.agents,
-      commands: cap.commands,
-    },
-  });
-
   const counts: Partial<Record<SurfaceKey, number>> = {};
-  for (const op of [...diff.toCreate, ...diff.toUpdate]) {
-    const key = ITEM_TYPE_TO_SURFACE[op.itemType];
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
+  counts.skills = collectionDifferenceCount(srcSkills, tgtSkills);
+  counts.mcp = collectionDifferenceCount(srcMcp, tgtMcp);
+  counts.agents = collectionDifferenceCount(srcAgents, tgtAgents);
+  counts.commands = collectionDifferenceCount(srcCommands, tgtCommands);
 
   const srcCounts: Record<SurfaceKey, number> = {
     skills: srcSkills.length,
