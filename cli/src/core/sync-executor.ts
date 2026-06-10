@@ -164,6 +164,12 @@ export class SyncExecutor {
         getSource: (): Skill[] => this.sourceData.skills,
         write: (items: Skill[]): Promise<WriteResult> =>
           this.adapter.writeSkills(items),
+        // Delete by name targets the adapter's canonical write root
+        // (getSkillsDir), which is exactly where ACS records owned placements —
+        // so this removes ACS's own placement, never a higher-priority copy a
+        // user added in another root. The operation's destinationPath/rootId
+        // (set from the *discovered* candidate) is informational for preview;
+        // do NOT route the delete through it (it could point at a user's shadow).
         delete: (name: string): Promise<void> => this.adapter.deleteSkill(name),
       },
       mcp: {

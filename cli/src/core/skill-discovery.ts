@@ -118,6 +118,11 @@ export async function discoverSkillInventory(
         skill.hash = hashSkill(skill);
         candidates.push(skill);
       } catch (error) {
+        // A directory with no SKILL.md (or one that vanished mid-scan) simply
+        // isn't a skill — skip it silently rather than warning about a stray dir.
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+          continue;
+        }
         diagnostics.push({
           level: "warning",
           code: "unreadable-skill",

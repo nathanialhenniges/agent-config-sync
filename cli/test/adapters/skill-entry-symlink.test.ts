@@ -58,6 +58,34 @@ describe("skill entry symlinks", () => {
     expect(skills[0]!.content.trim()).toBe("Shared instructions");
   });
 
+  it("silently skips a directory with no SKILL.md (not a skill)", async () => {
+    const projectDir = await mkdtemp(join(tmpdir(), "acs-project-"));
+    tempDirs.push(projectDir);
+    const skillsDir = join(projectDir, ".claude", "skills");
+    await mkdir(join(skillsDir, "real-skill"), { recursive: true });
+    await writeFile(
+      join(skillsDir, "real-skill", "SKILL.md"),
+      "Real\n",
+      "utf-8",
+    );
+    // A stray directory with no SKILL.md — simply not a skill.
+    await mkdir(join(skillsDir, "not-a-skill"), { recursive: true });
+    await writeFile(
+      join(skillsDir, "not-a-skill", "README.md"),
+      "x\n",
+      "utf-8",
+    );
+
+    const adapter = adapterFor(projectDir);
+    const inventory = await adapter.discoverSkills();
+
+    expect(inventory.candidates.map((c) => c.name)).toEqual(["real-skill"]);
+    // The stray directory must NOT produce a warning diagnostic.
+    expect(
+      inventory.diagnostics.some((d) => d.path.includes("not-a-skill")),
+    ).toBe(false);
+  });
+
   it("preserves the canonical origin of a symlinked skill", async () => {
     const projectDir = await mkdtemp(join(tmpdir(), "acs-project-"));
     const sharedDir = await mkdtemp(join(tmpdir(), "acs-shared-skill-"));

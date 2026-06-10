@@ -124,6 +124,16 @@ export async function writeSupportFiles(
 
   for (const [relativePath, content] of Object.entries(supportFiles)) {
     const filePath = join(rootDir, relativePath);
+    // Defense-in-depth: never let a key escape the skill directory, even if a
+    // crafted plan/manifest supplies one (read paths already enforce this).
+    const fromRoot = relative(rootDir, filePath);
+    if (
+      fromRoot === ".." ||
+      fromRoot.startsWith(`..${sep}`) ||
+      isAbsolute(fromRoot)
+    ) {
+      continue;
+    }
     await fileOps.ensureDir(dirname(filePath));
     await atomicWrite(filePath, content);
   }

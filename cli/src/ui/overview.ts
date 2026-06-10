@@ -144,9 +144,13 @@ function settingsEqual(
 }
 
 /**
- * Reduce per-tool item sets to "in sync?" + per-tool extras. A tool's extras
- * are the names it holds that are NOT in the intersection shared by every
- * supported tool (i.e. names at least one other supported tool is missing).
+ * Compare per-tool item sets and report exactly where the supported tools
+ * disagree:
+ *  - `missingFrom[tool]` — names another supported tool has that this one lacks
+ *  - `onlyIn[tool]`      — names present in exactly that one tool
+ *  - `contentDiffers`    — names present in 2+ tools with differing content
+ * `inSync` is true only when every supported tool holds the same names with the
+ * same content.
  */
 function diffCollections(
   cells: {
