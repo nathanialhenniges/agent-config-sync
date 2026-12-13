@@ -170,6 +170,7 @@ export async function runDiagnostics(
         sync,
         projectDir,
         level,
+        config.filters,
       );
       for (const tool of targets) {
         const d = plan.diffs[tool];
@@ -293,6 +294,7 @@ export async function runDoctorFix(
     sync,
     projectDir,
     level,
+    config.filters,
   );
 
   const driftedTools = Object.entries(plan.diffs).filter(([, d]) => {

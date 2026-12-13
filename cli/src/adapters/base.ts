@@ -472,6 +472,17 @@ export abstract class BaseAdapter implements ToolAdapter {
           item.hash = hashFn(item as T);
           items.push(item as T);
         } catch (error) {
+          // Skill roots may also contain tool-specific package folders or
+          // manager-owned bookkeeping directories. They are not skills when
+          // the expected entry file is absent, so ignore ENOENT and keep
+          // warning on actual read/parse failures.
+          if (
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "ENOENT"
+          ) {
+            continue;
+          }
           console.warn(
             `⚠️  Warning: Failed to read ${dirName}/${entry.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
           );
